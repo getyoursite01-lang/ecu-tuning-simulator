@@ -1,0 +1,1555 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>ECU Tuning Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  button, select, input:not([type="checkbox"],[type="radio"]) { min-height: 2.25rem; }
+  body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+  * { box-sizing: border-box; }
+  :root{
+    --bg:#e8eaee; --panel:#f7f8fa; --panel2:#eef0f4; --ink:#16181d; --muted:#5c6270;
+    --line:#d4d8e0; --amber:#d98200; --cyan:#0277b6; --red:#d92d20; --green:#12805c;
+    --chart-grid:#d9dde5; --chip:#eef0f4; --input:#ffffff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0c0e12; --panel:#14171e; --panel2:#1a1e27; --ink:#eceef2; --muted:#9aa1b1;
+      --line:#262b36; --amber:#ffb020; --cyan:#38bdf8; --red:#ff5147; --green:#2fbf8f;
+      --chart-grid:#232833; --chip:#1a1e27; --input:#0f1218;
+    }
+  }
+  body{ margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Golos Text", system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+  .mono{ font-family:"IBM Plex Mono", ui-monospace, monospace; }
+  .wrap{ max-width:1240px; margin:0 auto; padding:14px 14px 34px; }
+  .topbar{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; padding:4px 2px 12px; }
+  .topbar .cell{ font-family:"IBM Plex Mono",monospace; font-size:12px; letter-spacing:.14em; color:var(--muted); text-transform:uppercase; }
+  .topbar .cell b{ color:var(--amber); }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; }
+  .seg button{ border:0; background:var(--panel); color:var(--muted); padding:6px 12px; font:600 13px "Golos Text",sans-serif; cursor:pointer; }
+  .seg button[aria-pressed="true"]{ background:var(--amber); color:#141414; }
+  .panel{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .panel h2{ margin:0 0 4px; font-size:17px; letter-spacing:-.01em; }
+  .panel .sub{ color:var(--muted); font-size:13px; margin:0 0 12px; line-height:1.45; }
+  /* Engine picker */
+  .picker-tools{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .picker-tools input[type="search"]{ flex:1 1 200px; background:var(--input); color:var(--ink);
+    border:1px solid var(--line); border-radius:9px; padding:8px 12px; font:500 14px "Golos Text",sans-serif; }
+  .brands{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  .brands button{ border:1px solid var(--line); background:var(--chip); color:var(--muted); border-radius:999px;
+    padding:5px 12px; font:600 12.5px "Golos Text",sans-serif; cursor:pointer; min-height:32px; }
+  .brands button[aria-pressed="true"]{ background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  .engines{ display:grid; grid-template-columns:repeat(auto-fill,minmax(215px,1fr)); gap:8px;
+    max-height:288px; overflow-y:auto; padding-right:2px; }
+  .eng{ text-align:left; border:1px solid var(--line); background:var(--panel2); color:var(--ink);
+    border-radius:11px; padding:10px 12px; cursor:pointer; font-family:inherit; }
+  .eng:hover{ border-color:var(--amber); }
+  .eng[aria-pressed="true"]{ border-color:var(--amber); box-shadow:inset 0 0 0 1px var(--amber); }
+  .eng .nm{ font-weight:700; font-size:14.5px; line-height:1.25; }
+  .eng .car{ color:var(--muted); font-size:12px; margin:2px 0 6px; }
+  .eng .spec{ font-family:"IBM Plex Mono",monospace; font-size:11.5px; color:var(--muted); }
+  .eng .spec b{ color:var(--amber); font-weight:600; }
+  .specstrip{ display:flex; flex-wrap:wrap; gap:8px 22px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
+  .specstrip div{ font-size:12px; color:var(--muted); }
+  .specstrip b{ display:block; font-family:"IBM Plex Mono",monospace; font-size:15px; color:var(--ink); font-weight:600; margin-top:1px; }
+  /* Layout */
+  .layout{ display:grid; grid-template-columns:380px 1fr; grid-template-areas:"controls chart"; gap:14px; margin-top:14px; align-items:start; }
+  .controls{ grid-area:controls; } .chartcol{ grid-area:chart; display:grid; gap:14px; }
+  @media (max-width:900px){
+    .layout{ grid-template-columns:1fr; grid-template-areas:"chart" "controls"; }
+    .engines{ grid-template-columns:repeat(auto-fill,minmax(158px,1fr)); max-height:264px; }
+  }
+  /* Presets + sliders */
+  .presets{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
+  .presets button{ border:1px solid var(--line); background:var(--chip); color:var(--ink); border-radius:9px;
+    padding:7px 12px; font:600 13px "Golos Text",sans-serif; cursor:pointer; }
+  .presets button:hover{ border-color:var(--amber); }
+  .presets button.danger{ color:var(--red); border-color:color-mix(in srgb, var(--red) 45%, var(--line)); }
+  .slider{ padding:9px 0 3px; border-bottom:1px dashed var(--line); }
+  .slider:last-of-type{ border-bottom:0; }
+  .slider .row{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .slider label{ font-weight:600; font-size:14px; }
+  .slider .val{ font-family:"IBM Plex Mono",monospace; font-weight:600; font-size:14px; color:var(--amber); white-space:nowrap; }
+  .slider .hint{ color:var(--muted); font-size:12px; line-height:1.4; margin-top:1px; }
+  .slider input[type="range"]{ width:100%; accent-color:var(--amber); height:36px; margin:0; cursor:pointer; }
+  .slider.disabled{ opacity:.42; } .slider.disabled input{ cursor:not-allowed; }
+  .grouptitle{ font-family:"IBM Plex Mono",monospace; font-size:11px; letter-spacing:.13em; text-transform:uppercase;
+    color:var(--muted); margin:18px 0 6px; }
+  .octane{ display:flex; flex-wrap:wrap; gap:6px; }
+  .octane button{ flex:1 1 auto; border:1px solid var(--line); background:var(--chip); color:var(--ink);
+    border-radius:9px; padding:8px 6px; font:600 13px "IBM Plex Mono",monospace; cursor:pointer; }
+  .octane button[aria-pressed="true"]{ background:var(--amber); color:#141414; border-color:var(--amber); }
+  .mods{ display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .mods button{ text-align:left; border:1px solid var(--line); background:var(--chip); color:var(--muted);
+    border-radius:9px; padding:8px 10px; font:600 12.5px "Golos Text",sans-serif; cursor:pointer; line-height:1.3; }
+  .mods button[aria-pressed="true"]{ color:var(--ink); border-color:var(--green); box-shadow:inset 0 0 0 1px var(--green); }
+  .mods button .st{ display:block; font-family:"IBM Plex Mono",monospace; font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; }
+  .mods button[aria-pressed="true"] .st{ color:var(--green); }
+  .actions{ display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+  .actions button{ border:1px solid var(--line); background:var(--chip); color:var(--ink); border-radius:9px;
+    padding:8px 14px; font:600 13px "Golos Text",sans-serif; cursor:pointer; }
+  /* Results */
+  .peaks{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  @media (max-width:640px){ .peaks{ grid-template-columns:1fr 1fr; } }
+  .peak{ background:var(--panel2); border:1px solid var(--line); border-radius:11px; padding:11px 12px; }
+  .peak .lab{ font-size:11.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; font-weight:600; }
+  .peak .num{ font-family:"IBM Plex Mono",monospace; font-size:27px; font-weight:700; line-height:1.15; }
+  .peak .num small{ font-size:13px; color:var(--muted); font-weight:500; }
+  .peak .at{ font-family:"IBM Plex Mono",monospace; font-size:11.5px; color:var(--muted); }
+  .peak .gain{ font-family:"IBM Plex Mono",monospace; font-size:12px; font-weight:600; }
+  .gain.pos{ color:var(--green); } .gain.neg{ color:var(--red); } .gain.zero{ color:var(--muted); }
+  .riskrow{ display:flex; align-items:center; gap:12px; margin-top:14px; flex-wrap:wrap; }
+  .riskrow .lab{ font-weight:700; font-size:13.5px; white-space:nowrap; }
+  .riskbar{ flex:1 1 180px; height:12px; border-radius:99px; position:relative;
+    background:linear-gradient(90deg, var(--green) 0 35%, #e8c832 55%, #f08c1e 75%, var(--red) 92%); }
+  .riskbar .marker{ position:absolute; top:-3px; width:4px; height:18px; border-radius:2px; background:var(--ink);
+    transform:translateX(-2px); transition:left .25s ease; }
+  .riskverdict{ font-family:"IBM Plex Mono",monospace; font-size:12.5px; font-weight:600; }
+  .warnings{ margin:12px 0 0; padding:0; list-style:none; display:grid; gap:6px; }
+  .warnings li{ border-radius:9px; padding:8px 11px; font-size:13px; line-height:1.45;
+    border:1px solid var(--line); background:var(--panel2); }
+  .warnings li.warn{ border-color:color-mix(in srgb, #e8a100 55%, var(--line)); }
+  .warnings li.crit{ border-color:var(--red); color:var(--ink); }
+  .warnings li.ok{ border-color:color-mix(in srgb, var(--green) 55%, var(--line)); }
+  .warnings b{ font-family:"IBM Plex Mono",monospace; font-size:11px; letter-spacing:.08em; text-transform:uppercase; margin-right:7px; }
+  .warnings li.warn b{ color:#d98e00; } .warnings li.crit b{ color:var(--red); } .warnings li.ok b{ color:var(--green); }
+  /* Chart */
+  .charthead{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .legend{ display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px; color:var(--muted); }
+  .legend i{ display:inline-block; width:18px; height:3px; border-radius:2px; vertical-align:middle; margin-right:6px; }
+  .readout{ font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--muted); min-height:18px; }
+  canvas#dyno{ width:100%; height:330px; display:block; touch-action:pan-y; }
+  @media (max-width:640px){ canvas#dyno{ height:262px; } }
+  .pullrow{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; }
+  .pullbtn{ background:var(--amber); color:#141414; border:0; border-radius:10px; padding:11px 22px;
+    font:700 15px "Golos Text",sans-serif; cursor:pointer; }
+  .pullbtn:disabled{ opacity:.55; cursor:wait; }
+  .soundbtn{ border:1px solid var(--line); background:var(--chip); color:var(--ink); border-radius:10px;
+    padding:10px 14px; font:600 13px "Golos Text",sans-serif; cursor:pointer; }
+  .pullstatus{ font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--muted); }
+  .pullstatus.bad{ color:var(--red); font-weight:600; }
+  /* Gauges */
+  .gauges{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px 16px; margin-top:14px; }
+  @media (max-width:640px){ .gauges{ grid-template-columns:1fr 1fr; } }
+  .gauge .grow{ display:flex; justify-content:space-between; font-size:12px; color:var(--muted); font-weight:600; }
+  .gauge .gval{ font-family:"IBM Plex Mono",monospace; color:var(--ink); font-size:12.5px; }
+  .gauge .track{ height:7px; background:var(--panel2); border:1px solid var(--line); border-radius:99px; margin-top:4px; overflow:hidden; }
+  .gauge .fill{ height:100%; width:0%; background:var(--cyan); border-radius:99px; transition:width .08s linear; }
+  .gauge.hot .fill{ background:var(--red); } .gauge.warm .fill{ background:#f08c1e; }
+  /* Maps + table */
+  .maptabs{ display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+  .maptabs button{ border:1px solid var(--line); background:var(--chip); color:var(--muted); border-radius:9px;
+    padding:7px 13px; font:600 13px "Golos Text",sans-serif; cursor:pointer; }
+  .maptabs button[aria-pressed="true"]{ background:var(--ink); color:var(--bg); }
+  table.map{ width:100%; border-collapse:separate; border-spacing:2px; font-family:"IBM Plex Mono",monospace; font-size:11.5px; }
+  table.map th{ color:var(--muted); font-weight:500; padding:3px 2px; font-size:10.5px; }
+  table.map td{ text-align:center; padding:6px 1px; border-radius:5px; color:#101216; font-weight:600; }
+  table.map td.axis{ background:transparent; color:var(--muted); font-weight:500; }
+  @media (max-width:480px){ table.map{ font-size:10px; } table.map td{ padding:5px 0; } }
+  table.cmp{ width:100%; border-collapse:collapse; font-size:13.5px; }
+  table.cmp th, table.cmp td{ padding:7px 8px; border-bottom:1px solid var(--line); text-align:right;
+    font-family:"IBM Plex Mono",monospace; }
+  table.cmp th:first-child, table.cmp td:first-child{ text-align:left; font-family:"Golos Text",sans-serif; color:var(--muted); }
+  table.cmp thead th{ color:var(--muted); font-family:"Golos Text",sans-serif; font-size:12px; text-transform:uppercase; letter-spacing:.06em; }
+  .foot{ color:var(--muted); font-size:12.5px; line-height:1.55; margin-top:14px; }
+  /* Учебный режим */
+  .learn{ border-color:color-mix(in srgb, var(--amber) 55%, var(--line)); margin-bottom:14px; }
+  .learn-head{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
+  .learn-head h2{ font-size:20px; margin:0; }
+  .learn-intro{ color:var(--muted); font-size:13.5px; line-height:1.5; margin:6px 0 12px; max-width:72ch; }
+  .learn-intro b{ color:var(--ink); }
+  .modebtn{ border:1px solid var(--line); background:var(--chip); color:var(--ink); border-radius:9px;
+    padding:8px 14px; font:600 13px "Golos Text",sans-serif; cursor:pointer; }
+  .lessons{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  .lessons button{ border:1px solid var(--line); background:var(--chip); color:var(--muted); border-radius:999px;
+    padding:6px 12px; font:600 12.5px "Golos Text",sans-serif; cursor:pointer; min-height:34px; }
+  .lessons button[aria-pressed="true"]{ background:var(--amber); color:#141414; border-color:var(--amber); }
+  .lessons button.done{ color:var(--green); border-color:color-mix(in srgb, var(--green) 55%, var(--line)); }
+  .lessons button.done[aria-pressed="true"]{ color:#141414; }
+  .progress{ height:8px; background:var(--panel2); border:1px solid var(--line); border-radius:99px; overflow:hidden; margin-bottom:14px; }
+  .progress i{ display:block; height:100%; background:var(--amber); border-radius:99px; transition:width .3s ease; }
+  .stepmeta{ font-family:"IBM Plex Mono",monospace; font-size:11.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--amber); font-weight:600; }
+  .learn h3{ margin:4px 0 8px; font-size:18px; letter-spacing:-.01em; }
+  .learn-body{ font-size:14.5px; line-height:1.6; max-width:74ch; }
+  .learn-body p{ margin:0 0 8px; }
+  .learn-body ul, .learn-body ol{ margin:0 0 10px; padding-left:20px; }
+  .learn-body li{ margin-bottom:4px; }
+  .learn-body .term{ font-weight:700; }
+  .taskbox{ background:var(--panel2); border:1px solid var(--line); border-radius:11px; padding:12px 14px; margin-top:12px; }
+  .taskbox .tlab{ font-family:"IBM Plex Mono",monospace; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); font-weight:600; margin-bottom:5px; }
+  .taskbox .task{ font-size:15px; font-weight:600; line-height:1.5; }
+  .checks{ list-style:none; margin:10px 0 0; padding:0; display:grid; gap:5px; }
+  .checks li{ font-size:13.5px; color:var(--muted); display:flex; gap:8px; align-items:baseline; }
+  .checks li .box{ font-family:"IBM Plex Mono",monospace; font-weight:700; flex:none; width:18px; height:18px;
+    border:1.5px solid var(--line); border-radius:5px; display:inline-flex; align-items:center; justify-content:center;
+    font-size:12px; color:transparent; transform:translateY(3px); }
+  .checks li.ok{ color:var(--ink); }
+  .checks li.ok .box{ background:var(--green); border-color:var(--green); color:#fff; }
+  .hintbox{ margin-top:10px; font-size:13.5px; line-height:1.55; color:var(--muted);
+    border:1px dashed color-mix(in srgb, var(--amber) 60%, var(--line)); border-radius:9px; padding:9px 12px; }
+  .hintbox b{ color:var(--ink); }
+  .learn-actions{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; align-items:center; }
+  .learn-actions button{ border:1px solid var(--line); background:var(--chip); color:var(--ink); border-radius:9px;
+    padding:9px 15px; font:600 13.5px "Golos Text",sans-serif; cursor:pointer; }
+  .learn-actions button.primary{ background:var(--amber); color:#141414; border-color:var(--amber); font-weight:700; }
+  .learn-actions button:disabled{ opacity:.45; cursor:not-allowed; }
+  .learn-status{ font-size:13px; color:var(--muted); }
+  .learn-status.good{ color:var(--green); font-weight:700; }
+  .glossary{ margin-top:14px; border-top:1px solid var(--line); padding-top:10px; }
+  .glossary summary{ cursor:pointer; font-weight:600; font-size:13.5px; padding:4px 0; }
+  .glossary dl{ display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px 20px; margin:10px 0 0; font-size:13px; line-height:1.5; }
+  .glossary dt{ font-weight:700; font-family:"IBM Plex Mono",monospace; font-size:12.5px; }
+  .glossary dd{ margin:1px 0 0; color:var(--muted); }
+  .learnbar{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .learnbar[hidden], .learn[hidden]{ display:none; }
+  .learnbar p{ margin:0; font-size:13.5px; color:var(--muted); }
+  .warnings .fix{ display:block; margin-top:3px; font-weight:600; }
+  @media (prefers-reduced-motion: reduce){ .progress i{ transition:none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="cell">Dyno cell <b>//</b> ECU calibration</div>
+    <div class="seg" role="group" aria-label="Единицы измерения">
+      <button id="unitImp" aria-pressed="true">hp / psi</button>
+      <button id="unitMet" aria-pressed="false">л.с. / бар</button>
+    </div>
+  </div>
+
+  <section class="panel learn" id="learnPanel" aria-label="Учебный режим">
+    <div class="learn-head">
+      <h2>Учимся делать прошивку с нуля</h2>
+      <button class="modebtn" id="freeModeBtn">Свободный режим</button>
+    </div>
+    <p class="learn-intro">Ты никогда не прошивал, поэтому идём <b>по одному шагу</b>: короткое объяснение простым языком, потом маленькое задание на живом моторе. Начинаем с простого и понятного <b>BMW B58 3.0 Turbo</b>. Симулятор сам проверяет результат по чек-листу. Ничего сломать нельзя, это тренажёр.</p>
+    <div class="lessons" id="lessonNav" role="group" aria-label="Уроки"></div>
+    <div class="progress" aria-hidden="true"><i id="learnProgress" style="width:0%"></i></div>
+    <div id="lessonBody"></div>
+    <details class="glossary">
+      <summary>Словарь: что значат сокращения</summary>
+      <dl>
+        <div><dt>ECU</dt><dd>Компьютер мотора. Решает, сколько лить топлива, когда давать искру и сколько держать буст.</dd></div>
+        <div><dt>AFR</dt><dd>Соотношение воздух/топливо. 14.7 - обычная езда, под бустом надо богаче: около 12.0. Меньше число - больше топлива.</dd></div>
+        <div><dt>Лямбда (λ)</dt><dd>То же, что AFR, только в долях: λ 1.00 = 14.7, λ 0.82 - богатая смесь под нагрузкой. Так смотрят на E85.</dd></div>
+        <div><dt>Knock / детонация</dt><dd>Смесь взрывается сама, не от искры. Датчик слышит стук, ECU откатывает зажигание. Главный враг тюнинга.</dd></div>
+        <div><dt>Буст</dt><dd>Давление наддува турбины, в psi или барах. Больше буст - больше воздуха в цилиндрах - больше мощность.</dd></div>
+        <div><dt>EGT</dt><dd>Температура выхлопных газов. Выше примерно 960 °C уже опасно для турбины и поршней.</dd></div>
+        <div><dt>IDC</dt><dd>Загрузка форсунок в процентах. 100% - форсунки открыты постоянно, топлива больше не будет.</dd></div>
+        <div><dt>IAT</dt><dd>Температура воздуха на впуске. Горячий воздух менее плотный и ближе к детонации.</dd></div>
+        <div><dt>Лог</dt><dd>Запись всех датчиков во время заезда. По логу видно, что мотор реально делал, а не что мы хотели.</dd></div>
+        <div><dt>Stage 1</dt><dd>Прошивка на полностью стоковом железе, без замены деталей. Обычно +15-25% на турбомоторе.</dd></div>
+      </dl>
+    </details>
+  </section>
+  <section class="panel learnbar" id="learnBar" hidden aria-label="Вернуться к урокам">
+    <p>Свободный режим: крути что хочешь на любом моторе.</p>
+    <button class="modebtn" id="learnModeBtn">Вернуться к урокам</button>
+  </section>
+
+  <section class="panel" aria-label="Выбор мотора">
+    <h2>Мотор</h2>
+    <p class="sub">Реальные двигатели со стоковыми характеристиками: объём, степень сжатия, наддув, отсечка, пределы турбины, топливной системы и стоковых внутренностей у каждого свои.</p>
+    <div class="picker-tools">
+      <input type="search" id="engSearch" placeholder="Поиск: 2JZ, Supra, BMW, ротор..." aria-label="Поиск мотора">
+    </div>
+    <div class="brands" id="brandChips"></div>
+    <div class="engines" id="engineGrid"></div>
+    <div class="specstrip" id="specStrip"></div>
+  </section>
+
+  <div class="layout">
+    <section class="panel controls" aria-label="Параметры прошивки">
+      <h2>Прошивка</h2>
+      <p class="sub">Как в настоящем редакторе карт: буст, зажигание, смесь, отсечка. ECU сам откатывает угол при детонации, а топливная система и турбина упираются в свои пределы.</p>
+      <div class="presets" id="presets">
+        <button data-preset="stock">Сток</button>
+        <button data-preset="stage1">Stage 1</button>
+        <button data-preset="stage2">Stage 2</button>
+        <button data-preset="e85">Stage 3 / E85</button>
+        <button data-preset="sendit" class="danger">На все деньги</button>
+      </div>
+
+      <div class="grouptitle">Наддув и зажигание</div>
+      <div id="slidersA"></div>
+
+      <div class="grouptitle">Топливо</div>
+      <p class="sub" style="margin-bottom:8px">Октан - это не мощность, а стойкость бензина к детонации. Выше октан - можно раньше зажигание и больше буст. E85 - спирт, октан около 108 и охлаждает смесь, но его надо лить на треть больше по объёму.</p>
+      <div class="octane" id="octaneRow" role="group" aria-label="Октан топлива"></div>
+      <div id="slidersB"></div>
+
+      <div class="grouptitle">Железо (болт-оны и внутренности)</div>
+      <p class="sub" style="margin-bottom:8px">Stage 1 делается без железа. Железо ставят, когда прошивка упирается в предел: турбина не дует, форсунки на 100%, впуск греется или шатуны на грани.</p>
+      <div class="mods" id="modsRow"></div>
+
+      <div class="grouptitle">Условия</div>
+      <div id="slidersC"></div>
+
+      <div class="actions">
+        <button id="downloadBtn">Скачать карту (.json)</button>
+        <button id="copyBtn">Скопировать сводку</button>
+      </div>
+      <p class="foot" id="copyStatus" aria-live="polite"></p>
+    </section>
+
+    <div class="chartcol">
+      <section class="panel" aria-label="Результат на дино">
+        <div class="peaks" id="peaks"></div>
+        <div class="riskrow">
+          <span class="lab">Риск для мотора</span>
+          <div class="riskbar"><div class="marker" id="riskMarker" style="left:0%"></div></div>
+          <span class="riskverdict" id="riskVerdict"></span>
+        </div>
+        <ul class="warnings" id="warnings"></ul>
+      </section>
+
+      <section class="panel" id="chartPanel" aria-label="График мощности">
+        <div class="charthead">
+          <div class="legend">
+            <span><i style="background:var(--amber)"></i>Мощность, тюнинг</span>
+            <span><i style="background:var(--cyan)"></i>Момент, тюнинг</span>
+            <span><i style="background:var(--muted)"></i>Сток (пунктир)</span>
+          </div>
+          <div class="readout" id="readout">Веди по графику, чтобы посмотреть точку</div>
+        </div>
+        <canvas id="dyno"></canvas>
+        <div class="pullrow">
+          <button class="pullbtn" id="pullBtn">Dyno pull</button>
+          <button class="soundbtn" id="soundBtn" aria-pressed="false">Звук: выкл</button>
+          <span class="pullstatus" id="pullStatus">Замер на 4-й передаче, полный газ</span>
+        </div>
+        <div class="gauges" id="gauges"></div>
+      </section>
+
+      <section class="panel" id="mapPanel" aria-label="Карты ECU">
+        <h2>Карты ECU</h2>
+        <p class="sub">Таблица по оборотам и нагрузке, как в WinOLS / HP Tuners. Значения пересчитываются из твоих настроек.</p>
+        <div class="maptabs" id="mapTabs">
+          <button data-map="timing" aria-pressed="true">Зажигание, град</button>
+          <button data-map="fuel" aria-pressed="false">Смесь, лямбда</button>
+          <button data-map="boost" aria-pressed="false">Буст, цель</button>
+        </div>
+        <div id="mapTable"></div>
+      </section>
+
+      <section class="panel" aria-label="Сравнение со стоком">
+        <h2>Сток против тюнинга</h2>
+        <p class="sub">Пиковые значения за замер под полным газом.</p>
+        <div id="cmpTable"></div>
+        <p class="foot">Модель считает наполнение цилиндров (VE), плотность воздуха по давлению и температуре впуска, эффективность смеси и угла зажигания, порог детонации по октану, степени сжатия и температуре, EGT, загрузку форсунок и пределы турбины. Стоковая кривая откалибрована под заводскую мощность мотора. Это симулятор для понимания физики, а не готовая прошивка для реальной машины.</p>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+/* ============ ДАННЫЕ МОТОРОВ ============
+   hp/tq - заводские, boost - стоковый наддув psi, turboMax - предел стоковой турбины psi,
+   flow - макс. расход компрессора lb/min, fuelHp - предел стоковой топливной системы (hp),
+   tqLimit - предел стоковых внутренностей (lb-ft), ve - пиковое наполнение, spool - выход на полный буст */
+var ENGINES = [
+ {id:"2jz",brand:"Toyota",name:"2JZ-GTE 3.0",car:"Supra MK4",disp:3.0,cyl:6,layout:"I6",asp:"twin",cr:8.5,hp:320,tq:315,hpRpm:5600,tqRpm:4000,redline:6800,boost:11.6,turboMax:18,spool:3800,flow:42,fuelHp:460,tqLimit:600,ve:0.98,afr:11.2,weight:3515,drive:"RWD",octane:93,knock:0.9,ic:0.70},
+ {id:"g16e",brand:"Toyota",name:"G16E-GTS 1.6",car:"GR Corolla",disp:1.6,cyl:3,layout:"I3",asp:"turbo",cr:10.5,hp:300,tq:273,hpRpm:6500,tqRpm:3000,redline:7200,boost:25.2,turboMax:29,spool:2600,flow:34,fuelHp:380,tqLimit:320,ve:1.0,afr:12.0,weight:3260,drive:"AWD",octane:93,knock:1.05,ic:0.74},
+ {id:"rb26",brand:"Nissan",name:"RB26DETT 2.6",car:"Skyline GT-R R34",disp:2.6,cyl:6,layout:"I6",asp:"twin",cr:8.5,hp:280,tq:260,hpRpm:6800,tqRpm:4400,redline:8000,boost:10,turboMax:14.5,spool:4200,flow:40,fuelHp:430,tqLimit:450,ve:1.0,afr:11.2,weight:3439,drive:"AWD",octane:93,knock:0.95,ic:0.70},
+ {id:"vr38",brand:"Nissan",name:"VR38DETT 3.8",car:"GT-R R35",disp:3.8,cyl:6,layout:"V6",asp:"twin",cr:9.0,hp:565,tq:467,hpRpm:6800,tqRpm:3300,redline:7100,boost:14.5,turboMax:21,spool:3000,flow:64,fuelHp:660,tqLimit:600,ve:1.0,afr:11.6,weight:3933,drive:"AWD",octane:93,knock:1.0,ic:0.76},
+ {id:"sr20",brand:"Nissan",name:"SR20DET 2.0",car:"Silvia S15 Spec-R",disp:2.0,cyl:4,layout:"I4",asp:"turbo",cr:8.5,hp:250,tq:203,hpRpm:6400,tqRpm:4800,redline:7500,boost:10,turboMax:17,spool:3600,flow:32,fuelHp:360,tqLimit:350,ve:0.97,afr:11.2,weight:2734,drive:"RWD",octane:93,knock:0.95,ic:0.68},
+ {id:"k20a",brand:"Honda",name:"K20A 2.0",car:"Civic Type R FD2",disp:2.0,cyl:4,layout:"I4",asp:"na",cr:11.5,hp:217,tq:152,hpRpm:8000,tqRpm:7000,redline:8600,boost:0,turboMax:0,spool:0,flow:26,fuelHp:290,tqLimit:220,ve:1.12,afr:12.8,weight:2822,drive:"FWD",octane:93,knock:1.0,ic:0},
+ {id:"k20c1",brand:"Honda",name:"K20C1 2.0 Turbo",car:"Civic Type R FK8",disp:2.0,cyl:4,layout:"I4",asp:"turbo",cr:9.8,hp:306,tq:295,hpRpm:6500,tqRpm:2500,redline:7000,boost:23.2,turboMax:28,spool:2400,flow:37,fuelHp:410,tqLimit:380,ve:1.0,afr:12.1,weight:3117,drive:"FWD",octane:93,knock:1.05,ic:0.72},
+ {id:"b16a",brand:"Honda",name:"B16A 1.6",car:"Civic SiR EK4",disp:1.6,cyl:4,layout:"I4",asp:"na",cr:10.4,hp:160,tq:111,hpRpm:7600,tqRpm:7000,redline:8200,boost:0,turboMax:0,spool:0,flow:19,fuelHp:220,tqLimit:170,ve:1.08,afr:12.9,weight:2510,drive:"FWD",octane:91,knock:0.95,ic:0},
+ {id:"4g63",brand:"Mitsubishi",name:"4G63T 2.0",car:"Lancer Evolution IX",disp:2.0,cyl:4,layout:"I4",asp:"turbo",cr:8.8,hp:286,tq:289,hpRpm:6500,tqRpm:3500,redline:7000,boost:19,turboMax:26,spool:3200,flow:42,fuelHp:460,tqLimit:450,ve:0.98,afr:11.3,weight:3285,drive:"AWD",octane:93,knock:0.95,ic:0.74},
+ {id:"ej257",brand:"Subaru",name:"EJ257 2.5",car:"WRX STI",disp:2.5,cyl:4,layout:"Flat-4",asp:"turbo",cr:8.2,hp:305,tq:290,hpRpm:6000,tqRpm:4000,redline:6700,boost:14.5,turboMax:21,spool:3400,flow:40,fuelHp:390,tqLimit:400,ve:0.97,afr:11.2,weight:3391,drive:"AWD",octane:93,knock:1.2,ic:0.66},
+ {id:"fa24",brand:"Subaru",name:"FA24 2.4",car:"BRZ / GR86",disp:2.4,cyl:4,layout:"Flat-4",asp:"na",cr:12.5,hp:228,tq:184,hpRpm:7000,tqRpm:3700,redline:7500,boost:0,turboMax:0,spool:0,flow:27,fuelHp:310,tqLimit:245,ve:1.1,afr:12.7,weight:2835,drive:"RWD",octane:93,knock:1.05,ic:0},
+ {id:"13b",brand:"Mazda",name:"13B-REW 1.3 Rotary",car:"RX-7 FD",disp:1.3,dispEff:2.6,cyl:2,layout:"2-rotor",asp:"rotary",cr:9.0,hp:276,tq:231,hpRpm:6500,tqRpm:5000,redline:8000,boost:10,turboMax:15,spool:3000,flow:36,fuelHp:395,tqLimit:320,ve:1.0,afr:11.0,weight:2789,drive:"RWD",octane:93,knock:1.25,ic:0.66},
+ {id:"s58",brand:"BMW",name:"S58 3.0",car:"M3 Competition G80",disp:3.0,cyl:6,layout:"I6",asp:"twin",cr:9.3,hp:503,tq:479,hpRpm:6250,tqRpm:2750,redline:7200,boost:24.7,turboMax:31,spool:2500,flow:62,fuelHp:720,tqLimit:650,ve:1.01,afr:12.0,weight:3890,drive:"RWD",octane:93,knock:1.0,ic:0.80},
+ {id:"b58",brand:"BMW",name:"B58 3.0",car:"GR Supra / M340i",disp:3.0,cyl:6,layout:"I6",asp:"turbo",cr:11.0,hp:382,tq:369,hpRpm:5800,tqRpm:1800,redline:7000,boost:17,turboMax:26,spool:2200,flow:50,fuelHp:510,tqLimit:550,ve:1.02,afr:12.2,weight:3400,drive:"RWD",octane:93,knock:1.05,ic:0.80},
+ {id:"n54",brand:"BMW",name:"N54 3.0",car:"335i E92",disp:3.0,cyl:6,layout:"I6",asp:"twin",cr:10.2,hp:300,tq:300,hpRpm:5800,tqRpm:1400,redline:7000,boost:8.7,turboMax:19,spool:2100,flow:44,fuelHp:560,tqLimit:550,ve:1.0,afr:12.0,weight:3571,drive:"RWD",octane:93,knock:1.0,ic:0.72},
+ {id:"ea888",brand:"Volkswagen",name:"EA888 2.0 TSI",car:"Golf R Mk7.5",disp:2.0,cyl:4,layout:"I4",asp:"turbo",cr:9.3,hp:288,tq:280,hpRpm:5400,tqRpm:1900,redline:6500,boost:19,turboMax:27,spool:2300,flow:38,fuelHp:430,tqLimit:400,ve:1.0,afr:12.1,weight:3325,drive:"AWD",octane:93,knock:1.0,ic:0.74},
+ {id:"daza",brand:"Audi",name:"DAZA 2.5 TFSI I5",car:"RS 3 8V",disp:2.5,cyl:5,layout:"I5",asp:"turbo",cr:10.0,hp:401,tq:369,hpRpm:5600,tqRpm:1700,redline:7000,boost:20.3,turboMax:28,spool:2400,flow:52,fuelHp:560,tqLimit:550,ve:1.01,afr:12.1,weight:3570,drive:"AWD",octane:93,knock:1.0,ic:0.76},
+ {id:"m177",brand:"Mercedes-AMG",name:"M177 4.0 V8 Biturbo",car:"C 63 S W205",disp:4.0,cyl:8,layout:"V8",asp:"twin",cr:8.6,hp:503,tq:516,hpRpm:5500,tqRpm:2000,redline:7000,boost:17.4,turboMax:24,spool:2300,flow:62,fuelHp:660,tqLimit:750,ve:1.0,afr:11.8,weight:4134,drive:"RWD",octane:93,knock:0.95,ic:0.78},
+ {id:"m139",brand:"Mercedes-AMG",name:"M139 2.0",car:"CLA 45 S",disp:2.0,cyl:4,layout:"I4",asp:"turbo",cr:9.0,hp:421,tq:369,hpRpm:6750,tqRpm:5000,redline:7200,boost:30.5,turboMax:34,spool:3200,flow:46,fuelHp:500,tqLimit:480,ve:1.02,afr:12.0,weight:3825,drive:"AWD",octane:93,knock:1.1,ic:0.78},
+ {id:"ecoboost",brand:"Ford",name:"EcoBoost 2.3",car:"Focus RS",disp:2.3,cyl:4,layout:"I4",asp:"turbo",cr:9.5,hp:350,tq:350,hpRpm:6000,tqRpm:3200,redline:6800,boost:23,turboMax:28,spool:2800,flow:42,fuelHp:440,tqLimit:420,ve:1.0,afr:11.9,weight:3460,drive:"AWD",octane:93,knock:1.1,ic:0.74},
+ {id:"coyote",brand:"Ford",name:"Coyote 5.0 V8",car:"Mustang GT 2024",disp:5.0,cyl:8,layout:"V8",asp:"na",cr:12.0,hp:486,tq:418,hpRpm:7250,tqRpm:4900,redline:7500,boost:0,turboMax:0,spool:0,flow:55,fuelHp:620,tqLimit:550,ve:1.1,afr:12.7,weight:3832,drive:"RWD",octane:93,knock:1.0,ic:0},
+ {id:"ls3",brand:"Chevrolet",name:"LS3 6.2 V8",car:"Camaro SS",disp:6.2,cyl:8,layout:"V8",asp:"na",cr:10.7,hp:426,tq:420,hpRpm:5900,tqRpm:4600,redline:6600,boost:0,turboMax:0,spool:0,flow:50,fuelHp:560,tqLimit:550,ve:0.99,afr:12.8,weight:3860,drive:"RWD",octane:93,knock:0.95,ic:0},
+ {id:"hellcat",brand:"Dodge",name:"Hellcat 6.2 Supercharged",car:"Challenger SRT Hellcat",disp:6.2,cyl:8,layout:"V8",asp:"sc",cr:9.5,hp:707,tq:650,hpRpm:6000,tqRpm:4800,redline:6200,boost:11.6,turboMax:17,spool:1600,flow:82,fuelHp:860,tqLimit:800,ve:0.97,afr:11.6,weight:4439,drive:"RWD",octane:93,knock:0.95,ic:0.74},
+ {id:"porsche992",brand:"Porsche",name:"3.8 Flat-6 Twin-Turbo",car:"911 Turbo S 992",disp:3.8,cyl:6,layout:"Flat-6",asp:"twin",cr:8.7,hp:640,tq:590,hpRpm:6750,tqRpm:2500,redline:7200,boost:22,turboMax:29,spool:2500,flow:74,fuelHp:770,tqLimit:750,ve:1.02,afr:11.9,weight:3640,drive:"AWD",octane:93,knock:1.0,ic:0.80},
+ {id:"huracan",brand:"Lamborghini",name:"5.2 V10",car:"Huracán EVO",disp:5.2,cyl:10,layout:"V10",asp:"na",cr:12.7,hp:631,tq:443,hpRpm:8000,tqRpm:6500,redline:8500,boost:0,turboMax:0,spool:0,flow:68,fuelHp:720,tqLimit:550,ve:1.14,afr:12.7,weight:3135,drive:"AWD",octane:93,knock:1.05,ic:0},
+ {id:"f154",brand:"Ferrari",name:"F154 3.9 V8",car:"488 GTB",disp:3.9,cyl:8,layout:"V8",asp:"twin",cr:9.4,hp:661,tq:561,hpRpm:8000,tqRpm:3000,redline:8000,boost:18.9,turboMax:26,spool:2800,flow:76,fuelHp:770,tqLimit:660,ve:1.03,afr:11.9,weight:3252,drive:"RWD",octane:93,knock:1.05,ic:0.78},
+ {id:"stinger",brand:"Kia",name:"Lambda II 3.3T V6",car:"Stinger GT",disp:3.3,cyl:6,layout:"V6",asp:"twin",cr:10.0,hp:365,tq:376,hpRpm:6000,tqRpm:1300,redline:6500,boost:12,turboMax:20,spool:2100,flow:46,fuelHp:490,tqLimit:500,ve:1.0,afr:12.0,weight:3939,drive:"RWD",octane:93,knock:1.05,ic:0.72},
+ {id:"theta",brand:"Hyundai",name:"Theta II 2.0T",car:"Elantra N",disp:2.0,cyl:4,layout:"I4",asp:"turbo",cr:9.5,hp:276,tq:289,hpRpm:5500,tqRpm:2100,redline:6700,boost:18,turboMax:24,spool:2400,flow:34,fuelHp:370,tqLimit:350,ve:0.99,afr:12.0,weight:3200,drive:"FWD",octane:91,knock:1.1,ic:0.72},
+ {id:"ea837",brand:"Audi",name:"EA837 3.0 TFSI Supercharged",car:"S4 B8 / A6 C7",disp:3.0,cyl:6,layout:"V6",asp:"sc",cr:10.3,hp:333,tq:325,hpRpm:5500,tqRpm:2900,redline:7200,boost:11,turboMax:17,spool:1600,flow:44,fuelHp:480,tqLimit:460,ve:0.99,afr:11.9,weight:3924,drive:"AWD",octane:93,knock:1.05,ic:0.72},
+ {id:"ea839",brand:"Audi",name:"EA839 3.0 TFSI Turbo",car:"S4 B9 / S5",disp:3.0,cyl:6,layout:"V6",asp:"turbo",cr:11.2,hp:349,tq:369,hpRpm:5400,tqRpm:1370,redline:6500,boost:18,turboMax:26,spool:2100,flow:46,fuelHp:500,tqLimit:500,ve:1.01,afr:12.1,weight:3902,drive:"AWD",octane:93,knock:1.05,ic:0.76},
+ {id:"n52",brand:"BMW",name:"N52 3.0",car:"330i E90",disp:3.0,cyl:6,layout:"I6",asp:"na",cr:10.7,hp:255,tq:220,hpRpm:6600,tqRpm:2750,redline:7000,boost:0,turboMax:0,spool:0,flow:30,fuelHp:320,tqLimit:280,ve:1.06,afr:12.8,weight:3417,drive:"RWD",octane:91,knock:0.95,ic:0},
+ {id:"n55",brand:"BMW",name:"N55 3.0 Turbo",car:"335i F30",disp:3.0,cyl:6,layout:"I6",asp:"turbo",cr:10.2,hp:300,tq:300,hpRpm:5800,tqRpm:1200,redline:7000,boost:9,turboMax:18,spool:2000,flow:40,fuelHp:460,tqLimit:480,ve:1.0,afr:12.1,weight:3594,drive:"RWD",octane:93,knock:1.0,ic:0.74},
+ {id:"vw25",brand:"Volkswagen",name:"07K 2.5 I5",car:"Jetta / Golf Mk6",disp:2.5,cyl:5,layout:"I5",asp:"na",cr:9.5,hp:170,tq:177,hpRpm:5700,tqRpm:4250,redline:6300,boost:0,turboMax:0,spool:0,flow:21,fuelHp:230,tqLimit:230,ve:0.98,afr:12.8,weight:3230,drive:"FWD",octane:87,knock:0.9,ic:0}
+];
+var MODS = [
+ {id:"intake", name:"Впуск (intake)", desc:"VE +2%"},
+ {id:"downpipe", name:"Даунпайп / выхлоп", desc:"спул раньше, VE сверху"},
+ {id:"intercooler", name:"Интеркулер", desc:"IAT ниже"},
+ {id:"fuel", name:"Топливная система", desc:"насос + форсунки"},
+ {id:"forged", name:"Кованые внутренности", desc:"поршни + шатуны"},
+ {id:"bigturbo", name:"Турбина больше", desc:"расход выше, спул позже"}
+];
+var OCTANES = [
+ {id:"87", label:"87", oct:87, eth:0},
+ {id:"91", label:"91", oct:91, eth:0},
+ {id:"93", label:"93", oct:93, eth:0},
+ {id:"100", label:"100 race", oct:100, eth:0},
+ {id:"e85", label:"E85", oct:108, eth:1}
+];
+</script>
+<script>
+"use strict";
+/* ============ ФИЗИКА ============ */
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function isForced(e){ return e.asp!=="na"; }
+function aspLabel(e){
+  return {na:"атмосферный", turbo:"турбо", twin:"битурбо", sc:"компрессор", rotary:"ротор, секвентальный битурбо"}[e.asp];
+}
+function stockParams(e){
+  return { boost:e.boost, timing:0, afr:e.afr, limiter:e.redline, wgdc:85, vvt:0,
+           octane:String(e.octane), ambient:20, mods:{} };
+}
+function octaneInfo(p){
+  for (var i=0;i<OCTANES.length;i++) if (OCTANES[i].id===p.octane) return OCTANES[i];
+  return OCTANES[2];
+}
+function limits(e,p){
+  var m=p.mods||{};
+  return {
+    turboMax: e.turboMax + (m.bigturbo?13:0),
+    flow: e.flow * (m.bigturbo?1.75:1) * (m.downpipe?1.06:1),
+    fuelHp: e.fuelHp * (m.fuel?1.65:1),
+    tqLimit: e.tqLimit * (m.forged?1.55:1),
+    ic: e.ic ? Math.min(0.92, e.ic + (m.intercooler?0.13:0)) : 0,
+    spool: e.spool + (m.bigturbo?750:0) - (m.downpipe?250:0)
+  };
+}
+function veAt(e,rpm,p){
+  var m=p.mods||{};
+  var peakRpm = (e.asp==="na" ? (e.tqRpm+e.hpRpm)/2 : e.tqRpm) - p.vvt*35;
+  var width = e.redline*(e.asp==="na"?0.55:0.44);
+  var d = (rpm-peakRpm)/width;
+  var ve = e.ve*(0.70+0.30*Math.exp(-d*d));
+  ve *= 1 + 0.004*p.vvt - 0.0006*p.vvt*p.vvt;
+  if (rpm<2600) ve *= 0.90+0.10*(rpm-1500)/1100;
+  if (rpm>e.hpRpm) ve *= Math.exp(-(rpm-e.hpRpm)/(e.redline*1.25));
+  if (rpm>e.redline) ve *= Math.exp(-(rpm-e.redline)/900);
+  if (m.intake) ve*=1.02;
+  if (m.downpipe && rpm>e.tqRpm) ve*=1.03;
+  return Math.max(0.45, ve);
+}
+function boostCurveAt(e,rpm,p,lim){
+  if (!isForced(e)) return 0;
+  var target=p.boost, f;
+  if (e.asp==="sc"){
+    f = 0.58+0.42*clamp(rpm/e.redline,0,1.08);
+  } else {
+    var spoolEff = lim.spool - (p.wgdc-85)*8;
+    f = 1/(1+Math.exp(-(rpm-spoolEff)/430));
+    var taper = clamp(0.07-(lim.flow/Math.max(e.hp,1))*0.35, 0.008, 0.05);
+    if (rpm>e.hpRpm) f *= Math.max(0.55, 1-taper*(rpm-e.hpRpm)/1000);
+    if (p.wgdc>105 && rpm>spoolEff-600 && rpm<spoolEff+900) f*=1.05;
+  }
+  return target*f;
+}
+function mbtTiming(e,rpm,boostPsi,eth){
+  var base = e.asp==="na"?32 : e.asp==="sc"?22 : e.asp==="rotary"?25 : 24;
+  var t = base - boostPsi*0.42 - (e.cr-9)*1.1 + (rpm-4000)/1000*1.6;
+  if (rpm>e.hpRpm) t -= (rpm-e.hpRpm)/1000*0.5;
+  if (eth) t+=2;
+  return clamp(t,4,42);
+}
+function knockLimit(e,rpm,boostPsi,iat,p,mbt){
+  var oct=octaneInfo(p);
+  var octBonus = oct.eth ? 11 : (oct.oct-e.octane)*0.9;
+  var enrich = clamp((12.4-p.afr)*1.5,-3.2,3.2);
+  var lim = mbt - 0.2 + octBonus
+    - Math.max(0,boostPsi-e.boost)*0.30*e.knock
+    - Math.max(0,iat-38)*0.07
+    - Math.max(0,e.cr-9.5)*0.4*e.knock
+    + enrich;
+  return lim;
+}
+function simulate(e,p,scale){
+  var lim=limits(e,p), oct=octaneInfo(p);
+  var dispEff=e.dispEff||e.disp;
+  var points=[];
+  for (var rpm=1500; rpm<=p.limiter; rpm+=100){
+    var ve=veAt(e,rpm,p);
+    var boostPsi=boostCurveAt(e,rpm,p,lim);
+    var iat=p.ambient+8, flowLb=0, mapKpa=101, compEff=0.72, flowRatio=0;
+    for (var iter=0; iter<3; iter++){
+      mapKpa = 101.3 + boostPsi*6.895;
+      var pr = mapKpa/101.3;
+      if (isForced(e)){
+        var tAmbK=p.ambient+273.15;
+        var tCompK=tAmbK*(1+(Math.pow(pr,0.286)-1)/Math.max(compEff,0.35));
+        iat = p.ambient + (tCompK-tAmbK)*(1-lim.ic);
+      } else { iat=p.ambient+8; }
+      var density = mapKpa*1000/(287*(iat+273.15));
+      var volFlow = dispEff/1000*(rpm/120)*ve;
+      flowLb = volFlow*density*132.277;
+      flowRatio = lim.flow? flowLb/lim.flow : 0;
+      compEff = 0.72 - Math.max(0,flowRatio-0.85)*0.55 - Math.max(0,pr-2.6)*0.05;
+      if (flowRatio>1 && isForced(e) && iter<2){
+        boostPsi *= Math.max(0.55, 1/flowRatio);
+      }
+    }
+    var mafGs = flowLb*7.5599;
+    /* Топливная система: загрузка форсунок, E85 требует +35% объёма */
+    var idc = (flowLb*11.8/Math.max(p.afr,8)) / (lim.fuelHp/10) * 100;
+    if (oct.eth) idc*=1.35;
+    var afrActual=p.afr;
+    if (idc>100) afrActual=p.afr*idc/100;
+    /* Зажигание: запрос карты, порог детонации, откат ECU */
+    var mbt=mbtTiming(e,rpm,boostPsi,oct.eth);
+    var requested=mbt-3.5+p.timing;
+    var kLim=knockLimit(e,rpm,boostPsi,iat,p,mbt);
+    var retard=clamp(requested-kLim,0,12);
+    var knockExcess=Math.max(0,requested-kLim-12);
+    var timing=requested-retard;
+    var dT=mbt-timing;
+    var timingEff = dT>0 ? 1-0.011*Math.pow(dT,1.3) : 1-0.004*Math.abs(dT);
+    /* Смесь: оптимум по лямбде */
+    var lambda=afrActual/14.7;
+    var optLambda = oct.eth?0.82 : e.asp==="na"?0.88 : e.asp==="rotary"?0.80 : 0.83;
+    var afrEff = 1-2.4*Math.pow(lambda-optLambda,2);
+    if (afrActual<10.2) afrEff -= (10.2-afrActual)*0.03;
+    if (idc>100) afrEff *= Math.pow(100/idc,0.7);
+    var thermalEff = 0.92+(e.cr-8)*0.012;
+    var friction = (6 + rpm/1000*1.6 + Math.pow(rpm/1000,2)*0.35)*(0.7+dispEff/8);
+    if (e.asp==="rotary") friction*=0.75;
+    var tqRaw = (flowLb*5252/rpm)*9.5*timingEff*Math.max(afrEff,0.55)*thermalEff - friction;
+    var tq = Math.max(0,tqRaw)*(typeof scale==="function"?scale(rpm):scale);
+    var hp = tq*rpm/5252;
+    /* EGT */
+    var egtBase = e.asp==="rotary"?905 : e.asp==="na"?735 : e.asp==="sc"?745 : 762;
+    var leanRef = e.asp==="na"?12.6 : e.asp==="rotary"?11.2 : 11.8;
+    var egt = egtBase + boostPsi*3.6
+      + Math.max(0,afrActual-leanRef)*62 - Math.max(0,leanRef-afrActual)*18
+      + retard*11 + Math.max(0,rpm-e.hpRpm)/1000*18
+      + (dT>6?(dT-6)*9:0) - (oct.eth?45:0);
+    var bmep = 0.12566*(tq*1.3558)/dispEff;
+    points.push({rpm:rpm,hp:hp,tq:tq,boost:boostPsi,map:mapKpa,iat:iat,egt:egt,
+      afr:afrActual,lambda:lambda,timing:timing,requested:requested,retard:retard,
+      knockExcess:knockExcess,idc:idc,maf:mafGs,flow:flowLb,flowRatio:flowRatio,
+      ve:ve,bmep:bmep,mbt:mbt});
+  }
+  return points;
+}
+/* Калибровка: поправка по оборотам, чтобы стоковая кривая совпадала с заводскими
+   пиками момента и мощности. Тюнинг меняет кривую уже чистой физикой поверх неё. */
+function targetTorque(e,rpm){
+  var tqAtHp=e.hp*5252/e.hpRpm;
+  var fall=clamp(1-(e.redline-e.hpRpm)/e.redline*0.9,0.72,0.97);
+  var pts=[[1500,e.tq*0.58],[Math.max(e.tqRpm,1700),e.tq],[e.hpRpm,tqAtHp],
+           [e.redline,tqAtHp*fall],[e.redline+1600,tqAtHp*0.52]];
+  var out;
+  if(rpm<=pts[0][0]) out=pts[0][1];
+  else{
+    out=pts[pts.length-1][1];
+    for(var i=1;i<pts.length;i++){
+      if(rpm<=pts[i][0]){
+        var t=(rpm-pts[i-1][0])/Math.max(pts[i][0]-pts[i-1][0],1);
+        t=t*t*(3-2*t);
+        out=pts[i-1][1]+(pts[i][1]-pts[i-1][1])*t;
+        break;
+      }
+    }
+  }
+  if(rpm>e.hpRpm) out*=Math.exp(-(rpm-e.hpRpm)/2400);
+  return Math.min(out, e.tq*1.01);
+}
+var scaleCache={};
+function engineScale(e){
+  if (scaleCache[e.id]) return scaleCache[e.id];
+  var p=stockParams(e); p.limiter=e.redline+1600;
+  var pts=simulate(e,p,1);
+  var corr=pts.map(function(pt){
+    return {rpm:pt.rpm, c:clamp(targetTorque(e,pt.rpm)/Math.max(pt.tq,1),0.45,1.7)};
+  });
+  var fn=function(rpm){
+    if(rpm<=corr[0].rpm) return corr[0].c;
+    for(var i=1;i<corr.length;i++){
+      if(rpm<=corr[i].rpm){
+        var t=(rpm-corr[i-1].rpm)/Math.max(corr[i].rpm-corr[i-1].rpm,1);
+        return corr[i-1].c+(corr[i].c-corr[i-1].c)*t;
+      }
+    }
+    return corr[corr.length-1].c;
+  };
+  scaleCache[e.id]=fn;
+  return fn;
+}
+function analyze(e,p){
+  var scale=engineScale(e);
+  var pts=simulate(e,p,scale);
+  var stockPts=simulate(e,stockParams(e),scale);
+  function peaks(arr){
+    var hp={hp:0},tq={tq:0};
+    arr.forEach(function(pt){
+      if(pt.rpm<2200)return;
+      if(pt.hp>hp.hp)hp=pt;
+      if(pt.tq>tq.tq)tq=pt;
+    });
+    return {hp:hp,tq:tq};
+  }
+  var pk=peaks(pts), spk=peaks(stockPts);
+  var max={retard:0,egt:0,idc:0,iat:-99,flowRatio:0,bmep:0,afrLean:0,boost:0,knockExcess:0};
+  pts.forEach(function(pt){
+    if(pt.rpm<2800)return;
+    max.retard=Math.max(max.retard,pt.retard);
+    max.egt=Math.max(max.egt,pt.egt);
+    max.idc=Math.max(max.idc,pt.idc);
+    max.iat=Math.max(max.iat,pt.iat);
+    max.flowRatio=Math.max(max.flowRatio,pt.flowRatio);
+    max.bmep=Math.max(max.bmep,pt.bmep);
+    max.boost=Math.max(max.boost,pt.boost);
+    max.knockExcess=Math.max(max.knockExcess,pt.knockExcess);
+    if(pt.boost>4||!isForced(e)) max.afrLean=Math.max(max.afrLean,pt.afr);
+  });
+  var lim=limits(e,p);
+  var loss = e.drive==="AWD"?0.18 : e.drive==="FWD"?0.12 : 0.15;
+  /* Риск: детонация, EGT, бедная смесь, форсунки, момент сверх лимита, перекрут, турбина */
+  var risk=4;
+  risk += clamp(max.retard*7,0,42) + max.knockExcess*9;
+  var egtLim = e.asp==="rotary"?1040:960;
+  risk += clamp((max.egt-(egtLim-90))*0.28,0,30);
+  var leanLim = isForced(e)?12.9:13.6;
+  risk += clamp((max.afrLean-leanLim)*22,0,26);
+  risk += clamp((max.idc-92)*1.1,0,24);
+  risk += clamp((pk.tq.tq/lim.tqLimit-0.92)*90,0,34);
+  risk += clamp((p.limiter-(e.redline+400))/28,0,22);
+  risk += clamp((max.flowRatio-0.98)*55,0,20);
+  risk += clamp((max.iat-58)*0.5,0,12);
+  risk=clamp(Math.round(risk),0,100);
+  /* Оценка динамики по удельной мощности */
+  var whp=pk.hp.hp*(1-loss);
+  var ratio=e.weight/Math.max(pk.hp.hp,1);
+  var zero60=1.9+2.8*ratio/10;
+  if(e.drive==="AWD")zero60-=0.3;
+  if(e.drive==="FWD")zero60+=0.3+(pk.hp.hp>320?(pk.hp.hp-320)/500:0);
+  var et=5.825*Math.cbrt(ratio);
+  var trap=234*Math.cbrt(pk.hp.hp/e.weight);
+  return {pts:pts,stockPts:stockPts,pk:pk,spk:spk,max:max,lim:lim,risk:risk,
+          whp:whp,loss:loss,zero60:zero60,et:et,trap:trap};
+}
+function warningsFor(e,p,a){
+  var w=[], max=a.max;
+  var egtLim=e.asp==="rotary"?1040:960;
+  if (max.knockExcess>0.3 || max.retard>=6)
+    w.push({lvl:"crit",tag:"Детонация",text:"ECU откатывает зажигание на "+max.retard.toFixed(1)+" град и этого не хватает. Поршни и кольцевые перемычки под ударом: убери угол, снизь буст или подними октан."});
+  else if (max.retard>=2)
+    w.push({lvl:"warn",tag:"Детонация",text:"Откат зажигания до "+max.retard.toFixed(1)+" град под нагрузкой. Мотор на грани: на жаре или плохом бензине будет хуже."});
+  else if (max.retard>=0.7)
+    w.push({lvl:"warn",tag:"Knock",text:"Лёгкий откат угла ("+max.retard.toFixed(1)+" град) на пике момента. Запас по детонации почти выбран."});
+  if (isForced(e) && max.afrLean>13.2)
+    w.push({lvl:"crit",tag:"Бедная смесь",text:"AFR "+max.afrLean.toFixed(1)+" под бустом. Это территория прогара поршней: обогати смесь."});
+  else if (isForced(e) && max.afrLean>12.8)
+    w.push({lvl:"warn",tag:"Смесь",text:"AFR "+max.afrLean.toFixed(1)+" под бустом бедновата для этого мотора, EGT растёт."});
+  if (!isForced(e) && max.afrLean>13.8)
+    w.push({lvl:"warn",tag:"Смесь",text:"AFR "+max.afrLean.toFixed(1)+" на полном газу: бедно, мощность и ресурс падают."});
+  if (max.egt>egtLim)
+    w.push({lvl:"crit",tag:"EGT",text:"Температура выхлопа "+Math.round(max.egt)+" °C. Турбина, клапаны и поршни перегреваются."});
+  else if (max.egt>egtLim-70)
+    w.push({lvl:"warn",tag:"EGT",text:"EGT "+Math.round(max.egt)+" °C, близко к пределу. Богаче смесь или раньше зажигание собьют температуру."});
+  if (max.idc>100)
+    w.push({lvl:"crit",tag:"Топливо",text:"Форсунки на "+Math.round(max.idc)+"% загрузки: топливная система закончилась, смесь уходит в бедную сама по себе. Нужны насос и форсунки больше."});
+  else if (max.idc>92)
+    w.push({lvl:"warn",tag:"Топливо",text:"Загрузка форсунок "+Math.round(max.idc)+"%. Запаса почти нет, в холодную погоду воздуха больше и смеси не хватит."});
+  if (a.pk.tq.tq>a.lim.tqLimit)
+    w.push({lvl:"crit",tag:"Внутренности",text:"Момент "+Math.round(a.pk.tq.tq)+" lb-ft выше предела стоковых шатунов и поршней ("+Math.round(a.lim.tqLimit)+" lb-ft). Один удачный pull - и шатун выйдет погулять."});
+  else if (a.pk.tq.tq>a.lim.tqLimit*0.92)
+    w.push({lvl:"warn",tag:"Внутренности",text:"Момент вплотную к пределу стоковых внутренностей ("+Math.round(a.lim.tqLimit)+" lb-ft). Дальше только кованина."});
+  if (isForced(e) && max.flowRatio>1.02)
+    w.push({lvl:"warn",tag:"Турбина",text:"Компрессор вне карты: расход "+Math.round(max.flowRatio*100)+"% от предела. Буст сверху проседает, впуск греется, турбина крутится на износ."});
+  if (max.iat>62)
+    w.push({lvl:"warn",tag:"IAT",text:"Температура впуска "+Math.round(max.iat)+" °C. Горячий воздух - меньше плотности и ближе детонация. Поможет интеркулер."});
+  if (p.limiter>e.redline+400)
+    w.push({lvl:"warn",tag:"Отсечка",text:"Отсечка на "+(p.limiter-e.redline)+" об/мин выше заводской. Клапанные пружины и шатунные болты этого не заказывали."});
+  if (!w.length)
+    w.push({lvl:"ok",tag:"Чисто",text:"Детонации нет, смесь и EGT в норме, железо в пределах. Такая прошивка поедет долго."});
+  return w;
+}
+/* ============ СОСТОЯНИЕ И ИНТЕРФЕЙС ============ */
+var state = {
+  engine: ENGINES[0], p: stockParams(ENGINES[0]),
+  metric:false, brand:"Все", search:"", mapTab:"timing",
+  analysis:null, cursorRpm:null, pulling:false, sound:false,
+  learning:true, lesson:0, step:0, lessonRead:false, hintShown:false,
+  pullDone:false, presetUsed:false, doneLessons:{}, courseDone:false
+};
+function $(id){ return document.getElementById(id); }
+function fmt(n,d){ return n.toFixed(d===undefined?0:d); }
+function powerVal(hp){ return state.metric? hp*1.0139 : hp; }
+function powerUnit(){ return state.metric? "л.с." : "hp"; }
+function tqVal(t){ return state.metric? t*1.3558 : t; }
+function tqUnit(){ return state.metric? "Нм" : "lb-ft"; }
+function boostVal(psi){ return state.metric? psi*0.06895 : psi; }
+function boostUnit(){ return state.metric? "бар" : "psi"; }
+function boostFmt(psi){ return state.metric? fmt(boostVal(psi),2) : fmt(psi,1); }
+
+function renderBrands(){
+  var brands=["Все"];
+  ENGINES.forEach(function(e){ if(brands.indexOf(e.brand)<0) brands.push(e.brand); });
+  $("brandChips").innerHTML=brands.map(function(b){
+    return '<button data-brand="'+b+'" aria-pressed="'+(state.brand===b)+'">'+b+'</button>';
+  }).join("");
+  Array.prototype.forEach.call($("brandChips").children,function(btn){
+    btn.addEventListener("click",function(){ state.brand=btn.getAttribute("data-brand"); renderBrands(); renderEngines(); });
+  });
+}
+function renderEngines(){
+  var q=state.search.trim().toLowerCase();
+  var list=ENGINES.filter(function(e){
+    if(state.brand!=="Все" && e.brand!==state.brand) return false;
+    if(!q) return true;
+    return (e.brand+" "+e.name+" "+e.car+" "+aspLabel(e)).toLowerCase().indexOf(q)>=0;
+  });
+  $("engineGrid").innerHTML = list.length? list.map(function(e){
+    return '<button class="eng" data-id="'+e.id+'" aria-pressed="'+(state.engine.id===e.id)+'">'+
+      '<div class="nm">'+e.brand+" "+e.name+'</div>'+
+      '<div class="car">'+e.car+'</div>'+
+      '<div class="spec"><b>'+e.hp+' hp</b> · '+e.tq+' lb-ft · '+e.disp.toFixed(1)+'L '+aspLabel(e)+'</div></button>';
+  }).join("") : '<p class="sub">Ничего не нашлось. Попробуй другой запрос.</p>';
+  Array.prototype.forEach.call($("engineGrid").querySelectorAll(".eng"),function(btn){
+    btn.addEventListener("click",function(){
+      var id=btn.getAttribute("data-id");
+      for(var i=0;i<ENGINES.length;i++) if(ENGINES[i].id===id) selectEngine(ENGINES[i]);
+    });
+  });
+}
+function renderSpec(){
+  var e=state.engine;
+  var items=[
+    ["Мотор", e.brand+" "+e.name],
+    ["Машина", e.car],
+    ["Объём / схема", e.disp.toFixed(1)+" л · "+e.layout],
+    ["Наддув", aspLabel(e)+(isForced(e)?" · сток "+boostFmt(e.boost)+" "+boostUnit():"")],
+    ["Степень сжатия", e.cr.toFixed(1)+":1"],
+    ["Сток", e.hp+" hp @ "+e.hpRpm+" · "+e.tq+" lb-ft @ "+e.tqRpm],
+    ["Отсечка", e.redline+" об/мин"],
+    ["Привод / вес", e.drive+" · "+Math.round(e.weight*0.4536)+" кг"],
+    ["Бензин по заводу", e.octane+" (US AKI)"]
+  ];
+  $("specStrip").innerHTML=items.map(function(it){
+    return "<div>"+it[0]+"<b>"+it[1]+"</b></div>";
+  }).join("");
+}
+/* Слайдеры */
+var SLIDERS=[
+ {key:"boost", box:"slidersA", label:"Целевой буст", hint:"Что это: насколько сильно турбина сжимает воздух. Крутишь вверх - больше воздуха, больше мощность, но мотор горячее и ближе детонация. Вниз - слабее, но безопаснее. На атмосферном моторе буста нет."},
+ {key:"timing", box:"slidersA", min:-8, max:8, step:0.5, label:"Угол зажигания, поправка", hint:"Что это: насколько рано свеча даёт искру. Вверх (раньше) - больше момент, пока не начнётся детонация. Дальше ECU сам откатит угол, и мощность упадёт. Вниз (позже) - безопаснее, но слабее и горячее выхлоп."},
+ {key:"wgdc", box:"slidersA", min:60, max:120, step:1, label:"Wastegate duty (WGDC)", hint:"Что это: как жёстко вестгейт закрыт, чтобы турбина дула. Вверх - буст приходит раньше, но за 105% возможен передув, всплеск давления. Для Stage 1 обычно хватает 85-95%."},
+ {key:"vvt", box:"slidersA", min:-8, max:8, step:1, label:"Фазы распредвалов (VVT)", hint:"Что это: сдвиг фаз распредвалов, мотор лучше дышит на разных оборотах. Небольшой плюс помогает внизу и в середине. Сильный сдвиг в любую сторону мощность отнимает."},
+ {key:"limiter", box:"slidersA", label:"Отсечка", hint:"Что это: обороты, где ECU режет топливо и мотор дальше не крутится. Поднимать имеет смысл, только если мощность наверху ещё растёт. Слишком высоко - клапаны и шатуны могут не выдержать."},
+ {key:"afr", box:"slidersB", min:10, max:14.7, step:0.1, label:"Целевая смесь AFR (бензин-экв.)", hint:"Что это: сколько топлива на воздух. Число меньше - смеси больше топлива, она богаче, холоднее и безопаснее под бустом. Число больше - беднее: чуть мощнее, но горячо и опасно. Под бустом цель около 12.0."},
+ {key:"ambient", box:"slidersC", min:-10, max:40, step:1, label:"Температура воздуха", hint:"Что это: погода на улице. Жара - воздух менее плотный, мощность ниже и детонация ближе. Поэтому прошивку проверяют с запасом, а не впритык в холодный день."}
+];
+function sliderValueText(key){
+  var p=state.p;
+  if(key==="boost") return isForced(state.engine)? boostFmt(p.boost)+" "+boostUnit() : "атмосферный";
+  if(key==="timing") return (p.timing>0?"+":"")+fmt(p.timing,1)+" град";
+  if(key==="wgdc") return fmt(p.wgdc)+"%";
+  if(key==="vvt") return (p.vvt>0?"+":"")+fmt(p.vvt)+" град";
+  if(key==="limiter") return fmt(p.limiter)+" об/мин";
+  if(key==="afr") return fmt(p.afr,1)+" · λ "+fmt(p.afr/14.7,2);
+  if(key==="ambient") return fmt(p.ambient)+" °C";
+  return "";
+}
+function buildSliders(){
+  SLIDERS.forEach(function(s){
+    var div=document.createElement("div");
+    div.className="slider"; div.id="slider-"+s.key;
+    div.innerHTML='<div class="row"><label for="in-'+s.key+'">'+s.label+'</label>'+
+      '<span class="val" id="val-'+s.key+'"></span></div>'+
+      '<div class="hint">'+s.hint+'</div>'+
+      '<input type="range" id="in-'+s.key+'">';
+    $(s.box).appendChild(div);
+    var input=div.querySelector("input");
+    input.addEventListener("input",function(){
+      state.p[s.key]=parseFloat(input.value);
+      $("val-"+s.key).textContent=sliderValueText(s.key);
+      update();
+    });
+  });
+}
+function syncSliders(){
+  var e=state.engine, lim=limits(e,state.p);
+  SLIDERS.forEach(function(s){
+    var input=$("in-"+s.key), wrap=$("slider-"+s.key);
+    var min=s.min, max=s.max, step=s.step;
+    if(s.key==="boost"){ min=isForced(e)?Math.max(0,e.boost-6):0; max=isForced(e)?lim.turboMax:0; step=0.5; }
+    if(s.key==="limiter"){ min=e.redline-600; max=e.redline+1500; step=100; }
+    input.min=min; input.max=max; input.step=step;
+    state.p[s.key]=clamp(state.p[s.key],min,max);
+    input.value=state.p[s.key];
+    var disabled=(s.key==="boost"||s.key==="wgdc") && !isForced(e);
+    input.disabled=disabled;
+    wrap.classList.toggle("disabled",disabled);
+    $("val-"+s.key).textContent=sliderValueText(s.key);
+  });
+}
+function renderOctane(){
+  $("octaneRow").innerHTML=OCTANES.map(function(o){
+    return '<button data-oct="'+o.id+'" aria-pressed="'+(state.p.octane===o.id)+'">'+o.label+'</button>';
+  }).join("");
+  Array.prototype.forEach.call($("octaneRow").children,function(btn){
+    btn.addEventListener("click",function(){
+      state.p.octane=btn.getAttribute("data-oct");
+      renderOctane(); update();
+    });
+  });
+}
+function renderMods(){
+  $("modsRow").innerHTML=MODS.map(function(m){
+    var on=!!state.p.mods[m.id];
+    var naNote = (m.id==="bigturbo"||m.id==="intercooler"||m.id==="downpipe") && !isForced(state.engine);
+    return '<button data-mod="'+m.id+'" aria-pressed="'+on+'"'+(naNote?' disabled style="opacity:.4"':'')+'>'+
+      '<span class="st">'+(on?"установлено":"сток")+'</span>'+m.name+
+      '<span style="display:block;color:var(--muted);font-weight:500;font-size:11.5px">'+m.desc+'</span></button>';
+  }).join("");
+  Array.prototype.forEach.call($("modsRow").children,function(btn){
+    btn.addEventListener("click",function(){
+      var id=btn.getAttribute("data-mod");
+      state.p.mods[id]=!state.p.mods[id];
+      renderMods(); syncSliders(); update();
+    });
+  });
+}
+function selectEngine(e){
+  state.engine=e;
+  state.p=stockParams(e);
+  state.cursorRpm=null;
+  renderEngines(); renderSpec(); renderOctane(); renderMods(); syncSliders(); update();
+  $("pullStatus").textContent="Замер на 4-й передаче, полный газ";
+  $("pullStatus").classList.remove("bad");
+}
+function applyPreset(name){
+  if(name!=="stock") state.presetUsed=true;
+  var e=state.engine, p=stockParams(e);
+  var forced=isForced(e);
+  if(name==="stage1"){
+    if(forced)p.boost=Math.min(e.boost+4, e.turboMax);
+    p.timing=2; p.afr=forced?12.0:13.0; p.vvt=2; p.octane="93"; p.wgdc=90;
+  } else if(name==="stage2"){
+    if(forced)p.boost=Math.min(e.boost+7, e.turboMax);
+    p.timing=3; p.afr=forced?11.9:13.0; p.vvt=3; p.octane="93"; p.wgdc=95;
+    p.mods={intake:true,downpipe:forced,intercooler:forced};
+  } else if(name==="e85"){
+    p.mods={intake:true,downpipe:forced,intercooler:forced,fuel:true,forged:true,bigturbo:forced};
+    var lim=limits(e,p);
+    if(forced)p.boost=Math.min(e.boost+10, lim.turboMax);
+    p.timing=5; p.afr=12.3; p.vvt=3; p.octane="e85"; p.wgdc=95;
+    p.limiter=e.redline+300;
+  } else if(name==="sendit"){
+    if(forced)p.boost=e.turboMax;
+    p.timing=8; p.afr=13.4; p.octane="87"; p.wgdc=118; p.vvt=6;
+    p.limiter=e.redline+1200;
+  }
+  state.p=p;
+  renderOctane(); renderMods(); syncSliders(); update();
+}
+/* ============ РЕЗУЛЬТАТЫ ============ */
+function gainHtml(diff,unit){
+  var cls=diff>0.5?"pos":diff<-0.5?"neg":"zero";
+  var sign=diff>0?"+":"";
+  return '<div class="gain '+cls+'">'+sign+fmt(diff)+" "+unit+" к стоку</div>";
+}
+function renderPeaks(a){
+  var e=state.engine;
+  var hpD=powerVal(a.pk.hp.hp)-powerVal(a.spk.hp.hp);
+  var tqD=tqVal(a.pk.tq.tq)-tqVal(a.spk.tq.tq);
+  $("peaks").innerHTML=
+    '<div class="peak"><div class="lab">Мощность (коленвал)</div>'+
+      '<div class="num">'+fmt(powerVal(a.pk.hp.hp))+' <small>'+powerUnit()+'</small></div>'+
+      '<div class="at">@ '+a.pk.hp.rpm+' об/мин</div>'+gainHtml(hpD,powerUnit())+'</div>'+
+    '<div class="peak"><div class="lab">Момент</div>'+
+      '<div class="num">'+fmt(tqVal(a.pk.tq.tq))+' <small>'+tqUnit()+'</small></div>'+
+      '<div class="at">@ '+a.pk.tq.rpm+' об/мин</div>'+gainHtml(tqD,tqUnit())+'</div>'+
+    '<div class="peak"><div class="lab">На колёсах (dyno)</div>'+
+      '<div class="num">'+fmt(powerVal(a.whp))+' <small>whp</small></div>'+
+      '<div class="at">потери '+e.drive+' '+Math.round(a.loss*100)+'%</div>'+
+      '<div class="gain zero">сток '+fmt(powerVal(a.spk.hp.hp*(1-a.loss)))+' whp</div></div>'+
+    '<div class="peak"><div class="lab">Разгон, оценка</div>'+
+      '<div class="num">'+fmt(a.zero60,1)+' <small>с 0-60 mph</small></div>'+
+      '<div class="at">квотер '+fmt(a.et,1)+' с @ '+fmt(a.trap)+' mph</div>'+
+      '<div class="gain zero">'+e.car+', '+Math.round(e.weight*0.4536)+' кг</div></div>';
+  $("riskMarker").style.left=a.risk+"%";
+  var verdict = a.risk<18?"безопасно" : a.risk<38?"разумный тюнинг" : a.risk<58?"агрессивно" :
+                a.risk<78?"опасно для железа" : "мотор долго не проживёт";
+  $("riskVerdict").textContent=a.risk+"/100 · "+verdict;
+  var FIXES={
+    "Детонация":"Что исправить: убери угол зажигания на 2-3 градуса, или снизь буст, или залей бензин с октаном выше. Богаче смесь тоже помогает.",
+    "Knock":"Что исправить: чуть убери угол или буст, чтобы остался запас. На жаре и плохом бензине откат будет больше.",
+    "Бедная смесь":"Что исправить: сдвинь ползунок AFR вниз, к 12.0. Меньше число - больше топлива - холоднее и безопаснее.",
+    "Смесь":"Что исправить: сдвинь AFR вниз, ближе к 12.0 под бустом.",
+    "EGT":"Что исправить: богаче смесь (AFR вниз) и раньше зажигание, если нет детонации. Или снизь буст.",
+    "Топливо":"Что исправить: включи железо «Топливная система» или снизь буст. На E85 топлива надо на треть больше.",
+    "Внутренности":"Что исправить: снизь буст, особенно внизу, где момент максимальный. Или ставь кованые внутренности.",
+    "Турбина":"Что исправить: буст дальше не поможет, турбина закончилась. Нужна турбина больше, но она позже выходит на буст.",
+    "IAT":"Что исправить: поставь интеркулер больше или снизь буст. Горячий впуск крадёт мощность и приближает детонацию.",
+    "Отсечка":"Что исправить: верни отсечку ближе к заводской, если мощность наверху уже падает, пользы от перекрута нет."
+  };
+  $("warnings").innerHTML=warningsFor(e,state.p,a).map(function(w){
+    var fix=FIXES[w.tag] ? '<span class="fix">'+FIXES[w.tag]+'</span>' : "";
+    return '<li class="'+w.lvl+'"><b>'+w.tag+'</b>'+w.text+fix+'</li>';
+  }).join("");
+}
+function renderCmp(a){
+  var e=state.engine, m=a.max;
+  var rows=[
+    ["Пиковая мощность", fmt(powerVal(a.spk.hp.hp))+" "+powerUnit(), fmt(powerVal(a.pk.hp.hp))+" "+powerUnit()],
+    ["Пиковый момент", fmt(tqVal(a.spk.tq.tq))+" "+tqUnit(), fmt(tqVal(a.pk.tq.tq))+" "+tqUnit()],
+    ["Буст, пик", boostFmt(e.boost)+" "+boostUnit(), boostFmt(m.boost)+" "+boostUnit()],
+    ["Смесь на пике мощности", fmt(a.spk.hp.afr,1)+" AFR", fmt(a.pk.hp.afr,1)+" AFR · λ "+fmt(a.pk.hp.lambda,2)],
+    ["Зажигание на пике мощности", fmt(a.spk.hp.timing,1)+" град", fmt(a.pk.hp.timing,1)+" град"],
+    ["Откат по детонации, макс", "0.0 град", fmt(m.retard,1)+" град"],
+    ["EGT, макс", "-", Math.round(m.egt)+" °C"],
+    ["Температура впуска, макс", "-", Math.round(m.iat)+" °C"],
+    ["Загрузка форсунок, макс", "-", Math.round(m.idc)+"%"],
+    ["Расход воздуха, пик", fmt(a.spk.hp.maf)+" г/с", fmt(a.pk.hp.maf)+" г/с"],
+    ["BMEP, пик", fmt(a.spk.tq.bmep,1)+" бар", fmt(a.pk.tq.bmep,1)+" бар"],
+    ["Предел внутренностей", Math.round(e.tqLimit)+" lb-ft", Math.round(a.lim.tqLimit)+" lb-ft"]
+  ];
+  $("cmpTable").innerHTML='<table class="cmp"><thead><tr><th>Параметр</th><th>Сток</th><th>Тюнинг</th></tr></thead><tbody>'+
+    rows.map(function(r){ return "<tr><td>"+r[0]+"</td><td>"+r[1]+"</td><td>"+r[2]+"</td></tr>"; }).join("")+
+    "</tbody></table>";
+}
+/* Карты ECU */
+function mapCellColor(kind,v){
+  var t;
+  if(kind==="timing") t=clamp((v-2)/34,0,1);
+  else if(kind==="fuel") t=clamp((1.02-v)/0.34,0,1);
+  else t=clamp(v/34,0,1);
+  var hue=215-t*215;
+  return "hsl("+hue+",72%,"+(62-t*14)+"%)";
+}
+function renderMap(a){
+  var e=state.engine, p=state.p, kind=state.mapTab;
+  var rpms=[], loads=[30,45,60,75,90,100];
+  var r0=2000, r1=Math.max(p.limiter,e.redline);
+  for(var i=0;i<7;i++) rpms.push(Math.round((r0+(r1-r0)*i/6)/100)*100);
+  var head="<tr><th>нагрузка \\ об</th>"+rpms.map(function(r){return "<th>"+r+"</th>";}).join("")+"</tr>";
+  var body=loads.map(function(load){
+    var cells=rpms.map(function(rpm){
+      var boostPsi=isForced(e)? p.boost*load/100*(e.asp==="sc"?0.85:1/(1+Math.exp(-(rpm-(a.lim.spool-(p.wgdc-85)*8))/430))) : 0;
+      var v, txt;
+      if(kind==="timing"){
+        var mbt=mbtTiming(e,rpm,boostPsi,octaneInfo(p).eth);
+        v=mbt-3.5+p.timing+(100-load)*0.14;
+        txt=fmt(v,1);
+      } else if(kind==="fuel"){
+        var lam = load<60? 1.0 : load<80? 0.94 : p.afr/14.7;
+        v=lam; txt=fmt(lam,2);
+      } else {
+        v=boostPsi; txt=boostFmt(boostPsi);
+      }
+      return '<td style="background:'+mapCellColor(kind,v)+'">'+txt+"</td>";
+    }).join("");
+    return '<tr><td class="axis">'+load+'%</td>'+cells+"</tr>";
+  }).join("");
+  $("mapTable").innerHTML='<table class="map"><thead>'+head+"</thead><tbody>"+body+"</tbody></table>";
+}
+/* Датчики */
+var GAUGES=[
+ {id:"rpm", label:"Обороты", max:function(e){return e.redline+1500;}, get:function(pt){return pt.rpm;}, fmt:function(v){return fmt(v);}},
+ {id:"boost", label:"Буст", max:function(e){return Math.max(e.turboMax+13,10);}, get:function(pt){return pt.boost;}, fmt:function(v){return boostFmt(v)+" "+boostUnit();}},
+ {id:"afr", label:"AFR / λ", max:function(){return 15;}, get:function(pt){return pt.afr;}, fmt:function(v,pt){return fmt(v,1)+" / "+fmt(pt.lambda,2);}, hot:function(v){return v>13.2;}, warm:function(v){return v>12.8;}},
+ {id:"timing", label:"Зажигание", max:function(){return 42;}, get:function(pt){return Math.max(pt.timing,0);}, fmt:function(v){return fmt(v,1)+"°";}},
+ {id:"retard", label:"Откат knock", max:function(){return 12;}, get:function(pt){return pt.retard;}, fmt:function(v){return fmt(v,1)+"°";}, hot:function(v){return v>=4;}, warm:function(v){return v>=1;}},
+ {id:"egt", label:"EGT", max:function(){return 1100;}, get:function(pt){return pt.egt;}, fmt:function(v){return fmt(v)+" °C";}, hot:function(v){return v>960;}, warm:function(v){return v>890;}},
+ {id:"iat", label:"Впуск IAT", max:function(){return 100;}, get:function(pt){return Math.max(pt.iat,0);}, fmt:function(v){return fmt(v)+" °C";}, warm:function(v){return v>55;}},
+ {id:"idc", label:"Форсунки IDC", max:function(){return 120;}, get:function(pt){return pt.idc;}, fmt:function(v){return fmt(v)+"%";}, hot:function(v){return v>100;}, warm:function(v){return v>92;}},
+ {id:"maf", label:"Расход воздуха", max:function(e){return e.flow*1.9*7.56;}, get:function(pt){return pt.maf;}, fmt:function(v){return fmt(v)+" г/с";}}
+];
+function buildGauges(){
+  $("gauges").innerHTML=GAUGES.map(function(g){
+    return '<div class="gauge" id="gauge-'+g.id+'"><div class="grow"><span>'+g.label+'</span>'+
+      '<span class="gval" id="gval-'+g.id+'">-</span></div>'+
+      '<div class="track"><div class="fill" id="gfill-'+g.id+'"></div></div></div>';
+  }).join("");
+}
+function setGauges(pt){
+  GAUGES.forEach(function(g){
+    var v=g.get(pt);
+    $("gval-"+g.id).textContent=g.fmt(v,pt);
+    $("gfill-"+g.id).style.width=clamp(v/g.max(state.engine)*100,0,100)+"%";
+    var wrap=$("gauge-"+g.id);
+    wrap.classList.toggle("hot", !!(g.hot&&g.hot(v)));
+    wrap.classList.toggle("warm", !!(g.warm&&g.warm(v)&&!(g.hot&&g.hot(v))));
+  });
+}
+function pointAtRpm(pts,rpm){
+  var best=pts[0];
+  pts.forEach(function(pt){ if(Math.abs(pt.rpm-rpm)<Math.abs(best.rpm-rpm)) best=pt; });
+  return best;
+}
+/* График дино */
+function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function drawChart(){
+  var a=state.analysis; if(!a) return;
+  var canvas=$("dyno"), dpr=window.devicePixelRatio||1;
+  var W=canvas.clientWidth, H=canvas.clientHeight;
+  if(canvas.width!==W*dpr){ canvas.width=W*dpr; canvas.height=H*dpr; }
+  var ctx=canvas.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  var padL=46,padR=14,padT=12,padB=30;
+  var x0=2000, x1=Math.max(state.p.limiter,state.engine.redline)+100;
+  var yMax=0;
+  a.pts.concat(a.stockPts).forEach(function(pt){
+    yMax=Math.max(yMax,powerVal(pt.hp),tqVal(pt.tq));
+  });
+  yMax=Math.ceil(yMax*1.12/50)*50;
+  function X(rpm){ return padL+(rpm-x0)/(x1-x0)*(W-padL-padR); }
+  function Y(v){ return H-padB-(v/yMax)*(H-padT-padB); }
+  ctx.font="11px 'IBM Plex Mono',monospace";
+  ctx.strokeStyle=cssVar("--chart-grid"); ctx.fillStyle=cssVar("--muted"); ctx.lineWidth=1;
+  var yStep=yMax>700?200:100;
+  for(var y=0;y<=yMax;y+=yStep){
+    ctx.beginPath(); ctx.moveTo(padL,Y(y)); ctx.lineTo(W-padR,Y(y)); ctx.stroke();
+    ctx.textAlign="right"; ctx.fillText(String(y),padL-6,Y(y)+4);
+  }
+  var xStep=(x1-x0)>6500?2000:1000;
+  ctx.textAlign="center";
+  for(var x=Math.ceil(x0/xStep)*xStep;x<=x1;x+=xStep){
+    ctx.beginPath(); ctx.moveTo(X(x),padT); ctx.lineTo(X(x),H-padB); ctx.stroke();
+    ctx.fillText(String(x),X(x),H-10);
+  }
+  function line(pts,get,color,dash,width,fill){
+    ctx.beginPath();
+    var started=false;
+    pts.forEach(function(pt){
+      if(pt.rpm<x0)return;
+      var px=X(pt.rpm), py=Y(get(pt));
+      if(!started){ctx.moveTo(px,py);started=true;} else ctx.lineTo(px,py);
+    });
+    if(fill){
+      var last=pts[pts.length-1];
+      ctx.lineTo(X(last.rpm),Y(0)); ctx.lineTo(X(Math.max(x0,pts[0].rpm)),Y(0)); ctx.closePath();
+      ctx.fillStyle=fill; ctx.fill();
+      ctx.beginPath(); started=false;
+      pts.forEach(function(pt){
+        if(pt.rpm<x0)return;
+        var px=X(pt.rpm), py=Y(get(pt));
+        if(!started){ctx.moveTo(px,py);started=true;} else ctx.lineTo(px,py);
+      });
+    }
+    ctx.strokeStyle=color; ctx.lineWidth=width; ctx.setLineDash(dash||[]);
+    ctx.lineJoin="round"; ctx.stroke(); ctx.setLineDash([]);
+  }
+  var amber=cssVar("--amber"), cyan=cssVar("--cyan"), muted=cssVar("--muted");
+  line(a.stockPts,function(pt){return powerVal(pt.hp);},muted,[5,5],1.4);
+  line(a.stockPts,function(pt){return tqVal(pt.tq);},muted,[2,5],1.2);
+  line(a.pts,function(pt){return tqVal(pt.tq);},cyan,null,2.4);
+  line(a.pts,function(pt){return powerVal(pt.hp);},amber,null,2.8,
+       state.metric||true ? "rgba(255,176,32,0.10)" : null);
+  /* Пиковые точки */
+  [[a.pk.hp,powerVal(a.pk.hp.hp),amber],[a.pk.tq,tqVal(a.pk.tq.tq),cyan]].forEach(function(m){
+    ctx.beginPath(); ctx.arc(X(m[0].rpm),Y(m[1]),4.5,0,Math.PI*2);
+    ctx.fillStyle=m[2]; ctx.fill();
+    ctx.strokeStyle=cssVar("--panel"); ctx.lineWidth=2; ctx.stroke();
+  });
+  if(state.cursorRpm){
+    var pt=pointAtRpm(a.pts,state.cursorRpm);
+    ctx.strokeStyle=muted; ctx.lineWidth=1; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(X(pt.rpm),padT); ctx.lineTo(X(pt.rpm),H-padB); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  canvas._geom={x0:x0,x1:x1,padL:padL,padR:padR,W:W};
+}
+function chartHover(ev){
+  var canvas=$("dyno"), g=canvas._geom; if(!g||state.pulling) return;
+  var rect=canvas.getBoundingClientRect();
+  var cx=(ev.touches?ev.touches[0].clientX:ev.clientX)-rect.left;
+  var rpm=g.x0+(cx-g.padL)/(g.W-g.padL-g.padR)*(g.x1-g.x0);
+  rpm=clamp(Math.round(rpm/100)*100,2000,state.p.limiter);
+  state.cursorRpm=rpm;
+  var pt=pointAtRpm(state.analysis.pts,rpm);
+  $("readout").textContent=pt.rpm+" об/мин · "+fmt(powerVal(pt.hp))+" "+powerUnit()+
+    " · "+fmt(tqVal(pt.tq))+" "+tqUnit()+
+    (isForced(state.engine)?" · буст "+boostFmt(pt.boost)+" "+boostUnit():"")+
+    " · AFR "+fmt(pt.afr,1)+" · угол "+fmt(pt.timing,1)+"°"+
+    (pt.retard>0.3?" · knock -"+fmt(pt.retard,1)+"°":"");
+  setGauges(pt);
+  drawChart();
+}
+/* Звук мотора */
+var audioCtx=null, osc=null, osc2=null, noiseGain=null, masterGain=null, filterNode=null;
+function startSound(){
+  if(!state.sound) return;
+  try{
+    if(!audioCtx){
+      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      masterGain=audioCtx.createGain(); masterGain.gain.value=0;
+      filterNode=audioCtx.createBiquadFilter(); filterNode.type="lowpass"; filterNode.frequency.value=900;
+      osc=audioCtx.createOscillator(); osc.type="sawtooth";
+      osc2=audioCtx.createOscillator(); osc2.type="square";
+      var g2=audioCtx.createGain(); g2.gain.value=0.35;
+      var buf=audioCtx.createBuffer(1,audioCtx.sampleRate,audioCtx.sampleRate);
+      var data=buf.getChannelData(0);
+      for(var i=0;i<data.length;i++) data[i]=Math.random()*2-1;
+      var noise=audioCtx.createBufferSource(); noise.buffer=buf; noise.loop=true;
+      noiseGain=audioCtx.createGain(); noiseGain.gain.value=0.05;
+      osc.connect(filterNode); osc2.connect(g2); g2.connect(filterNode);
+      noise.connect(noiseGain); noiseGain.connect(filterNode);
+      filterNode.connect(masterGain); masterGain.connect(audioCtx.destination);
+      osc.start(); osc2.start(); noise.start();
+    }
+    audioCtx.resume();
+    masterGain.gain.setTargetAtTime(0.11,audioCtx.currentTime,0.1);
+  }catch(err){ /* звук не критичен */ }
+}
+function soundAtRpm(rpm){
+  if(!audioCtx||!state.sound) return;
+  var cyl=state.engine.asp==="rotary"?4:state.engine.cyl;
+  var firing=rpm/60*cyl/2;
+  osc.frequency.setTargetAtTime(Math.max(firing/2,28),audioCtx.currentTime,0.03);
+  osc2.frequency.setTargetAtTime(Math.max(firing,40),audioCtx.currentTime,0.03);
+  filterNode.frequency.setTargetAtTime(500+rpm*0.32,audioCtx.currentTime,0.05);
+}
+function stopSound(){
+  if(audioCtx&&masterGain) masterGain.gain.setTargetAtTime(0,audioCtx.currentTime,0.12);
+}
+/* Dyno pull */
+function dynoPull(){
+  if(state.pulling) return;
+  var a=state.analysis, e=state.engine;
+  state.pulling=true;
+  $("pullBtn").disabled=true;
+  $("pullStatus").classList.remove("bad");
+  $("pullStatus").textContent="Замер идёт...";
+  startSound();
+  var startRpm=2500, endRpm=state.p.limiter, dur=4200, t0=null;
+  var abortAt = a.risk>=92 ? startRpm+(endRpm-startRpm)*0.82 : null;
+  function frame(ts){
+    if(!t0)t0=ts;
+    var t=clamp((ts-t0)/dur,0,1);
+    var eased=t<0.5? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+    var rpm=startRpm+(endRpm-startRpm)*eased;
+    if(abortAt && rpm>=abortAt){
+      state.cursorRpm=Math.round(abortAt/100)*100;
+      setGauges(pointAtRpm(a.pts,state.cursorRpm));
+      drawChart(); stopSound();
+      state.pulling=false; $("pullBtn").disabled=false;
+      $("pullStatus").textContent="ECU закрыл дроссель на "+state.cursorRpm+" об/мин: детонация и защита мотора. Дальше был бы стук шатуна.";
+      $("pullStatus").classList.add("bad");
+      state.pullDone=true; renderLesson();
+      return;
+    }
+    state.cursorRpm=Math.round(rpm/100)*100;
+    var pt=pointAtRpm(a.pts,state.cursorRpm);
+    setGauges(pt); soundAtRpm(pt.rpm); drawChart();
+    $("readout").textContent=pt.rpm+" об/мин · "+fmt(powerVal(pt.hp))+" "+powerUnit()+
+      " · "+fmt(tqVal(pt.tq))+" "+tqUnit()+
+      (isForced(e)?" · буст "+boostFmt(pt.boost)+" "+boostUnit():"")+
+      " · AFR "+fmt(pt.afr,1)+" · EGT "+fmt(pt.egt)+" °C";
+    if(t<1){ requestAnimationFrame(frame); }
+    else{
+      stopSound();
+      state.pulling=false; $("pullBtn").disabled=false;
+      $("pullStatus").textContent="Готово: "+fmt(powerVal(a.pk.hp.hp))+" "+powerUnit()+
+        " @ "+a.pk.hp.rpm+", "+fmt(tqVal(a.pk.tq.tq))+" "+tqUnit()+" @ "+a.pk.tq.rpm+
+        " · на колёсах "+fmt(powerVal(a.whp))+" whp";
+      state.pullDone=true; renderLesson();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+function update(){
+  state.analysis=analyze(state.engine,state.p);
+  renderPeaks(state.analysis);
+  renderCmp(state.analysis);
+  renderMap(state.analysis);
+  if(!state.pulling) setGauges(state.analysis.pk.hp);
+  drawChart();
+  renderLesson();
+}
+/* Экспорт */
+function tuneSummary(){
+  var e=state.engine,p=state.p,a=state.analysis;
+  return e.brand+" "+e.name+" ("+e.car+")\n"+
+    "Буст: "+(isForced(e)?fmt(p.boost,1)+" psi":"атмосферный")+
+    ", зажигание: "+(p.timing>0?"+":"")+p.timing+" град, AFR: "+fmt(p.afr,1)+
+    ", топливо: "+octaneInfo(p).label+", отсечка: "+p.limiter+"\n"+
+    "Железо: "+(MODS.filter(function(m){return p.mods[m.id];}).map(function(m){return m.name;}).join(", ")||"сток")+"\n"+
+    "Результат: "+fmt(a.pk.hp.hp)+" hp @ "+a.pk.hp.rpm+", "+fmt(a.pk.tq.tq)+" lb-ft @ "+a.pk.tq.rpm+
+    " (сток "+e.hp+" hp), риск "+a.risk+"/100";
+}
+function init(){
+  buildSliders(); buildGauges(); renderBrands();
+  initLesson();
+  $("engSearch").addEventListener("input",function(ev){
+    state.search=ev.target.value; renderEngines();
+  });
+  Array.prototype.forEach.call($("presets").children,function(btn){
+    btn.addEventListener("click",function(){ applyPreset(btn.getAttribute("data-preset")); });
+  });
+  Array.prototype.forEach.call($("mapTabs").children,function(btn){
+    btn.addEventListener("click",function(){
+      state.mapTab=btn.getAttribute("data-map");
+      Array.prototype.forEach.call($("mapTabs").children,function(b){
+        b.setAttribute("aria-pressed", b===btn ? "true":"false");
+      });
+      renderMap(state.analysis);
+    });
+  });
+  $("unitImp").addEventListener("click",function(){ setUnits(false); });
+  $("unitMet").addEventListener("click",function(){ setUnits(true); });
+  $("pullBtn").addEventListener("click",dynoPull);
+  $("soundBtn").addEventListener("click",function(){
+    state.sound=!state.sound;
+    $("soundBtn").setAttribute("aria-pressed",state.sound?"true":"false");
+    $("soundBtn").textContent=state.sound?"Звук: вкл":"Звук: выкл";
+    if(!state.sound) stopSound();
+  });
+  var canvas=$("dyno");
+  canvas.addEventListener("pointermove",chartHover);
+  canvas.addEventListener("pointerdown",chartHover);
+  window.addEventListener("resize",drawChart);
+  if(window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",drawChart);
+  $("downloadBtn").addEventListener("click",function(){
+    var data={engine:state.engine.brand+" "+state.engine.name,car:state.engine.car,
+      tune:state.p,result:{hp:Math.round(state.analysis.pk.hp.hp),hpRpm:state.analysis.pk.hp.rpm,
+      tqLbFt:Math.round(state.analysis.pk.tq.tq),tqRpm:state.analysis.pk.tq.rpm,risk:state.analysis.risk}};
+    var blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download=state.engine.id+"-tune.json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+  });
+  $("copyBtn").addEventListener("click",function(){
+    var text=tuneSummary();
+    function done(){ $("copyStatus").textContent="Сводка скопирована."; }
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done,function(){ $("copyStatus").textContent=text; });
+    } else { $("copyStatus").textContent=text; }
+  });
+}
+function setUnits(metric){
+  state.metric=metric;
+  $("unitImp").setAttribute("aria-pressed",metric?"false":"true");
+  $("unitMet").setAttribute("aria-pressed",metric?"true":"false");
+  renderSpec(); syncSliders(); update();
+}
+/* ============ УЧЕБНЫЙ РЕЖИМ ============ */
+function findEngine(id){
+  for(var i=0;i<ENGINES.length;i++) if(ENGINES[i].id===id) return ENGINES[i];
+  return ENGINES[0];
+}
+function gainHp(a){ return a.pk.hp.hp - a.spk.hp.hp; }
+function setTune(over){
+  var e=findEngine("b58");
+  state.engine=e;
+  var p=stockParams(e);
+  if(over) for(var k in over) p[k]=over[k];
+  state.p=p;
+  state.cursorRpm=null;
+  state.presetUsed=false;
+  renderEngines(); renderSpec(); renderOctane(); renderMods(); syncSliders(); update();
+}
+function stockB58(){ setTune(null); }
+var LESSONS=[
+ { title:"1. ECU и карты", steps:[
+   { title:"Что такое ECU и прошивка",
+     body:'<p><span class="term">ECU</span> - это компьютер мотора. Он сто раз в секунду смотрит датчики: обороты, педаль газа, сколько воздуха зашло, нет ли стука детонации. И решает три вещи: <b>сколько лить топлива, когда давать искру и сколько держать буст</b>.</p><p>Решения он берёт из <span class="term">карт</span> - таблиц. Строки таблицы - нагрузка, столбцы - обороты, а в клетке число: например, угол зажигания для этих оборотов и этой нагрузки.</p><p><span class="term">Прошивка (тюнинг)</span> - это правка чисел в этих картах. Мощность берётся не из прошивки, а из воздуха и топлива. Прошивка просто разрешает мотору сжечь больше смеси и сделать это вовремя. Завод оставляет запас под плохой бензин, жару и гарантию. Тюнер часть запаса забирает в мощность, но обязан оставить мотор живым.</p>',
+     task:"Прочитай объяснение. Дальше посмотрим настоящую карту.",
+     hint:"Главное запомнить: прошивка не добавляет мощность из воздуха. Она меняет целевые значения: буст, смесь, зажигание.",
+     read:true,
+     checks:[{label:"Нажми «Понятно, дальше»", test:function(){return state.lessonRead;}}] },
+   { title:"Посмотри карту своими глазами",
+     body:'<p>Внизу страницы есть блок <b>«Карты ECU»</b> с тремя таблицами: зажигание, смесь и буст. Это упрощённая копия того, что тюнер видит в WinOLS или HP Tuners.</p><p>Сейчас открыта карта зажигания. Нажми кнопку ниже, она откроет карту смеси. Там значения около <b>λ 1.00</b> при малой нагрузке (спокойная езда, экономия) и около <b>λ 0.83</b> при полной нагрузке (богато, для мощности и охлаждения). Ползунки в блоке «Прошивка» двигают именно эти числа.</p>',
+     task:"Открой карту смеси (лямбда).",
+     hint:"Кнопка ниже сама переключит вкладку карты. Можно и руками: блок «Карты ECU» внизу, вкладка «Смесь, лямбда».",
+     action:{label:"Открыть карту топлива", fn:"fuelMap"},
+     checks:[{label:"Открыта карта смеси, лямбда", test:function(){return state.mapTab==="fuel";}}] }
+ ]},
+ { title:"2. Смесь AFR", steps:[
+   { title:"Богатая и бедная смесь",
+     body:'<p><span class="term">AFR</span> - сколько частей воздуха приходится на одну часть топлива. Для бензина <b>14.7</b> - ровно столько воздуха, чтобы топливо сгорело полностью. Это λ 1.00, так мотор едет спокойно и экономно.</p><ul><li><b>Число меньше, например 12.0</b> - топлива больше, смесь <b>богатая</b>. Горит холоднее, защищает поршни под бустом.</li><li><b>Число больше, например 13.5</b> - топлива меньше, смесь <b>бедная</b>. Чуть мощнее на грани, но очень горячо.</li></ul><p>Под полным газом и бустом цель обычно <b>AFR 11.8-12.2</b> (λ 0.80-0.83). Запомни наоборот: <b>меньше число - больше топлива</b>. Это самая частая путаница у новичков.</p>',
+     task:"Прочитай. Дальше я специально сделаю смесь опасно бедной, а ты её исправишь.",
+     hint:"12.0 богаче, чем 13.5. Ползунок AFR влево - больше топлива.",
+     read:true,
+     checks:[{label:"Нажми «Понятно, дальше»", test:function(){return state.lessonRead;}}] },
+   { title:"Исправь бедную смесь",
+     setup:function(){ setTune({boost:findEngine("b58").boost+3, afr:13.4, timing:0, octane:"93"}); },
+     body:'<p>Я поднял буст на B58, но смесь оставил <b>AFR 13.4</b> - бедную для буста. Посмотри на предупреждения и температуру выхлопа EGT: мотору горячо, так ездить нельзя.</p><p>Твоя работа как тюнера: обогатить смесь ползунком <b>«Целевая смесь AFR»</b> в блоке «Прошивка» слева, пока предупреждения не уйдут, а мощность не останется.</p>',
+     task:"Сдвинь AFR в безопасную зону под бустом и сохрани прирост мощности.",
+     hint:"Цель AFR 11.8-12.2. Двигай ползунок AFR влево, вниз по числу, и смотри, как падает EGT.",
+     checks:[
+       {label:"AFR между 11.7 и 12.3", test:function(a,p){return p.afr>=11.7 && p.afr<=12.3;}},
+       {label:"Прирост не меньше +20 hp к стоку", test:function(a){return gainHp(a)>=20;}},
+       {label:"Риск для мотора ниже 40", test:function(a){return a.risk<40;}}
+     ] }
+ ]},
+ { title:"3. Зажигание и детонация", steps:[
+   { title:"Искра вовремя и стук",
+     body:'<p>Свеча даёт искру <b>до</b> того, как поршень дойдёт до верха. Это угол зажигания, в градусах. Раньше искра - давление в цилиндре выше в нужный момент - больше момент.</p><p>Но если искра слишком рано, или буст большой, или бензин с низким октаном, смесь <b>взрывается сама</b>, без искры. Это <span class="term">детонация</span>, стук. Она ломает поршни. Датчик детонации слышит стук, и ECU срочно откатывает зажигание назад. В логе это видно как <b>knock retard</b>, откат в градусах.</p><p>Правило тюнера: угол добавляют по чуть-чуть, пока не появится откат, потом отступают назад, чтобы остался запас. <b>Октан</b> бензина - это стойкость к детонации: 93 держит больше, чем 87.</p>',
+     task:"Прочитай. Дальше я устрою детонацию, а ты её уберёшь.",
+     hint:"Откат зажигания больше 1-2 градусов под нагрузкой - сигнал отступить: меньше угол, меньше буст или выше октан.",
+     read:true,
+     checks:[{label:"Нажми «Понятно, дальше»", test:function(){return state.lessonRead;}}] },
+   { title:"Убери детонацию",
+     setup:function(){ setTune({boost:findEngine("b58").boost+4, timing:7, afr:12.0, octane:"87"}); },
+     body:'<p>Сейчас на B58 буст поднят, зажигание задрано на <b>+7 градусов</b>, а бензин залит <b>87</b> - слабый. Посмотри предупреждение «Детонация» и откат угла: ECU спасает мотор и режет мощность.</p><p>Исправь как тюнер. У тебя три рычага: <b>убрать угол</b> ползунком зажигания, <b>залить 93</b> кнопками топлива и, если надо, чуть снизить буст. Мощность при этом надо сохранить.</p>',
+     task:"Добейся, чтобы детонации не было, а прирост остался.",
+     hint:"Начни с бензина 93 и угла около 0. Потом можно по одному градусу добавлять угол и смотреть откат.",
+     checks:[
+       {label:"Откат по детонации меньше 1 градуса", test:function(a){return a.max.retard<1;}},
+       {label:"Бензин 93 или выше", test:function(a,p){return p.octane==="93"||p.octane==="100"||p.octane==="e85";}},
+       {label:"Прирост не меньше +25 hp", test:function(a){return gainHp(a)>=25;}},
+       {label:"Риск ниже 40", test:function(a){return a.risk<40;}}
+     ] }
+ ]},
+ { title:"4. Буст", steps:[
+   { title:"Откуда берётся мощность",
+     body:'<p>Турбина сжимает воздух и заталкивает в цилиндры больше кислорода. ECU добавляет топлива под этот воздух. Больше смеси сгорело - больше мощность. Это главный рычаг на турбомоторе.</p><p>Но у буста есть цена:</p><ul><li>Воздух при сжатии <b>греется</b>, горячий воздух менее плотный и ближе к детонации. Поэтому стоит интеркулер.</li><li>У турбины есть <b>предел расхода</b>: дальше она только греет воздух и крутится на износ.</li><li>Момент растёт, а у стоковых шатунов и поршней есть <b>предел</b>.</li></ul><p>Поэтому буст поднимают шагами по 1-2 psi и после каждого шага смотрят лог.</p>',
+     task:"Прочитай. Дальше сделаешь свой первый прирост мощности.",
+     hint:"1 psi - примерно 0.07 бара. На B58 сток 17 psi, Stage 1 обычно 20-22 psi.",
+     read:true,
+     checks:[{label:"Нажми «Понятно, дальше»", test:function(){return state.lessonRead;}}] },
+   { title:"Сделай +30 hp без детонации",
+     setup:function(){ stockB58(); },
+     body:'<p>Мотор снова в стоке: B58, 382 hp. Твоё задание - классика Stage 1.</p><p>Подними <b>целевой буст</b> на 3-4 psi. Смесь поставь около <b>AFR 12.0</b>. Зажигание пока не трогай или добавь не больше +1. Смотри график и предупреждения после каждого движения ползунка.</p>',
+     task:"Получи +30 hp к стоку, без детонации и без высокого риска.",
+     hint:"Буст около 20-21 psi и AFR 12.0 обычно дают примерно +45 hp на этом моторе с запасом.",
+     checks:[
+       {label:"Прирост не меньше +30 hp", test:function(a){return gainHp(a)>=30;}},
+       {label:"Откат по детонации меньше 1 градуса", test:function(a){return a.max.retard<1;}},
+       {label:"Риск ниже 38", test:function(a){return a.risk<38;}},
+       {label:"Буст не выше сток +6 psi", test:function(a,p,e){return p.boost<=e.boost+6;}}
+     ] },
+   { title:"Найди предел стоковой турбины",
+     body:'<p>Теперь специально зайди за границу, чтобы увидеть её своими глазами. Поднимай буст до самого верха ползунка и смотри: температура впуска IAT растёт, расход воздуха подходит к пределу компрессора, прирост мощности за каждый psi становится меньше.</p><p>Это и есть <b>предел стоковой турбины</b>. Дальше мощность даёт только турбина больше, а это уже другое железо и другой бюджет.</p>',
+     task:"Подними буст почти до максимума стоковой турбины и посмотри предупреждения.",
+     hint:"Ползунок буста до упора вправо. На B58 это 26 psi.",
+     checks:[
+       {label:"Буст у предела турбины", test:function(a,p,e){return p.boost>=e.turboMax-0.5;}}
+     ] },
+   { title:"Отступи назад, как тюнер",
+     body:'<p>Нашёл предел - теперь вернись в разумную зону. Настоящий тюнер не оставляет мотор на пределе железа: нужен запас на жару, плохой бензин и возраст мотора.</p>',
+     task:"Снизь буст обратно до безопасного прироста.",
+     hint:"Буст 20-22 psi, AFR около 12.0. Проверь, что риск снова низкий.",
+     checks:[
+       {label:"Прирост не меньше +25 hp", test:function(a){return gainHp(a)>=25;}},
+       {label:"Риск ниже 38", test:function(a){return a.risk<38;}},
+       {label:"Откат по детонации меньше 1 градуса", test:function(a){return a.max.retard<1;}}
+     ] }
+ ]},
+ { title:"5. Логи и дино", steps:[
+   { title:"Что смотреть в логе",
+     body:'<p><span class="term">Дино-стенд</span> крутит колёса и рисует график мощности. <span class="term">Лог</span> - запись датчиков во время этого заезда. Одна цифра мощности ничего не значит, если в логе детонация.</p><p>После каждого изменения тюнер проверяет пять вещей:</p><ul><li><b>Knock retard</b> - откат угла. Норма: 0, допустимо до 1 градуса.</li><li><b>AFR / лямбда</b> под бустом: около 12.0, не беднее 12.5.</li><li><b>EGT</b> - температура выхлопа, ниже примерно 900-950 °C.</li><li><b>IDC</b> - загрузка форсунок, ниже 90-92%, чтобы был запас.</li><li><b>IAT</b> - температура впуска, чем ниже, тем лучше.</li></ul><p>В симуляторе эти датчики под графиком, а сводка - в таблице «Сток против тюнинга».</p>',
+     task:"Прочитай. Дальше сделаешь замер на дино сам.",
+     hint:"Порядок проверки: сначала детонация и смесь, потом температуры и форсунки, и только потом мощность.",
+     read:true,
+     checks:[{label:"Нажми «Понятно, дальше»", test:function(){return state.lessonRead;}}] },
+   { title:"Сделай dyno pull и проверь лог",
+     setup:function(){ state.pullDone=false; setTune({boost:findEngine("b58").boost+4, timing:1, afr:12.0, octane:"93"}); },
+     body:'<p>Я поставил спокойный Stage 1 на B58. Нажми <b>Dyno pull</b> под графиком и смотри датчики во время замера: обороты, буст, AFR, откат, EGT.</p><p>После замера сверься с чек-листом ниже. Так выглядит проверка прошивки перед тем, как отдать машину клиенту.</p>',
+     task:"Запусти dyno pull до конца и убедись, что лог чистый.",
+     hint:"Кнопка ниже прокрутит к графику и запустит замер. Можно и руками: кнопка Dyno pull под графиком.",
+     action:{label:"Запустить dyno pull", fn:"dyno"},
+     checks:[
+       {label:"Замер на дино сделан", test:function(){return state.pullDone;}},
+       {label:"Откат по детонации меньше 1 градуса", test:function(a){return a.max.retard<1;}},
+       {label:"EGT ниже 920 °C", test:function(a){return a.max.egt<920;}},
+       {label:"Форсунки ниже 92%", test:function(a){return a.max.idc<92;}}
+     ] }
+ ]},
+ { title:"6. Безопасный Stage 1", steps:[
+   { title:"План целиком",
+     setup:function(){ stockB58(); },
+     body:'<p>Финальный урок: соберёшь Stage 1 сам, по шагам, как это делают в жизни. Кнопку «Stage 1» не нажимай, делай руками ползунками.</p><ol><li><b>База:</b> сток, бензин 93, запомнить стоковые цифры.</li><li><b>Буст и топливо:</b> буст +3-5 psi, смесь около 12.0.</li><li><b>Зажигание:</b> осторожно +1-2 градуса, следя за откатом.</li><li><b>Проверка:</b> dyno pull и чистый лог.</li></ol><p>Сейчас мотор в стоке на 93 бензине. Посмотри на стоковые 382 hp, это точка отсчёта.</p>',
+     task:"Убедись, что мотор в стоке и залит 93 бензин.",
+     hint:"Если что-то уже накручено, кнопка «Начать шаг заново» внизу урока вернёт базу.",
+     checks:[
+       {label:"Бензин 93", test:function(a,p){return p.octane==="93";}},
+       {label:"Мощность около стока, прирост меньше 10 hp", test:function(a){return Math.abs(gainHp(a))<10;}},
+       {label:"Риск ниже 25", test:function(a){return a.risk<25;}}
+     ] },
+   { title:"Шаг 1: буст и смесь",
+     body:'<p>Подними <b>целевой буст</b> на 3-5 psi от стока, то есть примерно до 20-22 psi. Сразу поставь <b>AFR около 12.0</b>, чтобы под новым бустом смесь не была бедной.</p><p>Зажигание на этом шаге не трогай. Одно изменение за раз - главное правило настройки, иначе не поймёшь, что помогло, а что навредило.</p>',
+     task:"Буст сток +3-5 psi, смесь в безопасной зоне, форсунки с запасом.",
+     hint:"Буст 21 psi и AFR 12.0 - хорошая середина для этого мотора.",
+     checks:[
+       {label:"Буст: сток +2.5 до +5.5 psi", test:function(a,p,e){return p.boost>=e.boost+2.5 && p.boost<=e.boost+5.5;}},
+       {label:"AFR между 11.8 и 12.3", test:function(a,p){return p.afr>=11.8 && p.afr<=12.3;}},
+       {label:"Форсунки ниже 92%", test:function(a){return a.max.idc<92;}}
+     ] },
+   { title:"Шаг 2: зажигание по чуть-чуть",
+     body:'<p>Теперь добавь <b>угол зажигания</b> на +1 или +2 градуса и посмотри откат по детонации. Если откат появился, отступи на градус назад.</p><p>Цель - прирост не меньше +30 hp при нулевом откате и низком риске. И всё это руками, без готовой кнопки Stage 1.</p>',
+     task:"Добавь немного угла и получи чистый прирост.",
+     hint:"Угол +1 обычно безопасен на 93 бензине при бусте 21 psi. Если случайно нажал готовый Stage 1, нажми «Начать шаг заново» и сделай руками.",
+     checks:[
+       {label:"Угол зажигания от 0 до +3 градусов", test:function(a,p){return p.timing>=0 && p.timing<=3;}},
+       {label:"Прирост не меньше +30 hp", test:function(a){return gainHp(a)>=30;}},
+       {label:"Откат по детонации меньше 1 градуса", test:function(a){return a.max.retard<1;}},
+       {label:"Риск ниже 38", test:function(a){return a.risk<38;}},
+       {label:"Сделано руками, без кнопки Stage 1", test:function(){return !state.presetUsed;}}
+     ] },
+   { title:"Шаг 3: финальная проверка на дино",
+     setup:function(){ state.pullDone=false; },
+     body:'<p>Последний шаг перед выдачей машины: замер и проверка лога. Запусти <b>Dyno pull</b> и пройдись по чек-листу.</p><p>Если всё зелёное - поздравляю, ты только что сделал безопасный Stage 1: поднял буст, выставил смесь, добавил угол с запасом и проверил результат по логу. Именно так это делается и на настоящей машине, только там ещё читают и пишут ECU кабелем и ноутбуком.</p>',
+     task:"Сделай dyno pull и подтверди чистый лог.",
+     hint:"Кнопка ниже запустит замер. Если какой-то пункт не зелёный, вернись шагом назад и поправь настройку.",
+     action:{label:"Запустить dyno pull", fn:"dyno"},
+     checks:[
+       {label:"Замер на дино сделан", test:function(){return state.pullDone;}},
+       {label:"Прирост не меньше +30 hp", test:function(a){return gainHp(a)>=30;}},
+       {label:"Откат по детонации меньше 1 градуса", test:function(a){return a.max.retard<1;}},
+       {label:"EGT ниже 920 °C и форсунки ниже 92%", test:function(a){return a.max.egt<920 && a.max.idc<92;}},
+       {label:"Риск ниже 38", test:function(a){return a.risk<38;}}
+     ] }
+ ]}
+];
+function currentStep(){ return LESSONS[state.lesson].steps[state.step]; }
+function stepDone(){
+  var a=state.analysis; if(!a) return false;
+  return currentStep().checks.every(function(c){ return c.test(a,state.p,state.engine); });
+}
+function totalSteps(){
+  var n=0; LESSONS.forEach(function(l){ n+=l.steps.length; }); return n;
+}
+function stepsBefore(){
+  var n=state.step;
+  for(var i=0;i<state.lesson;i++) n+=LESSONS[i].steps.length;
+  return n;
+}
+function goStep(lesson,step,applySetup){
+  state.lesson=lesson; state.step=step;
+  state.lessonRead=false; state.hintShown=false; state.courseDone=false;
+  var st=currentStep();
+  if(applySetup && st.setup) st.setup();
+  renderLesson();
+}
+function lessonAction(fn){
+  if(fn==="fuelMap"){
+    state.mapTab="fuel";
+    Array.prototype.forEach.call($("mapTabs").children,function(b){
+      b.setAttribute("aria-pressed", b.getAttribute("data-map")==="fuel" ? "true":"false");
+    });
+    renderMap(state.analysis);
+    renderLesson();
+    scrollToEl("mapPanel");
+  } else if(fn==="dyno"){
+    scrollToEl("chartPanel");
+    dynoPull();
+  }
+}
+function scrollToEl(id){
+  var el=$(id); if(!el) return;
+  var reduce=window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({behavior:reduce?"auto":"smooth", block:"start"});
+}
+function renderLesson(){
+  var panel=$("learnPanel"), bar=$("learnBar");
+  if(!panel) return;
+  panel.hidden=!state.learning;
+  bar.hidden=state.learning;
+  if(!state.learning || !state.analysis) return;
+  $("lessonNav").innerHTML=LESSONS.map(function(l,i){
+    var done=state.doneLessons[i] ? " done" : "";
+    var mark=state.doneLessons[i] ? "✓ " : "";
+    return '<button data-lesson="'+i+'" class="'+done.trim()+'" aria-pressed="'+(state.lesson===i)+'">'+mark+l.title+'</button>';
+  }).join("");
+  Array.prototype.forEach.call($("lessonNav").children,function(btn){
+    btn.addEventListener("click",function(){
+      goStep(parseInt(btn.getAttribute("data-lesson"),10),0,true);
+    });
+  });
+  var doneCount=stepsBefore()+(stepDone()?1:0);
+  $("learnProgress").style.width=Math.round(doneCount/totalSteps()*100)+"%";
+  if(state.courseDone){
+    $("lessonBody").innerHTML=
+      '<div class="stepmeta">Курс пройден</div><h3>Ты сделал свой первый Stage 1</h3>'+
+      '<div class="learn-body"><p>Ты знаешь, что такое ECU и карты, умеешь выставлять смесь под буст, убирать детонацию углом и октаном, находить предел турбины и проверять прошивку по логу после dyno pull.</p>'+
+      '<p>Дальше тренируйся в свободном режиме: попробуй тот же Stage 1 на Audi 3.0 TFSI или VW Golf R, а потом посмотри, почему на атмосферном BMW N52 или VW 2.5 прирост честно маленький - там нет турбины, и воздуху взяться неоткуда.</p></div>'+
+      '<div class="learn-actions"><button class="primary" id="courseFreeBtn">В свободный режим</button>'+
+      '<button id="courseRestartBtn">Пройти курс ещё раз</button></div>';
+    $("courseFreeBtn").addEventListener("click",function(){ setLearning(false); });
+    $("courseRestartBtn").addEventListener("click",function(){
+      state.doneLessons={}; goStep(0,0,true);
+    });
+    return;
+  }
+  var lesson=LESSONS[state.lesson], st=currentStep(), a=state.analysis;
+  var checksHtml=st.checks.map(function(c){
+    var ok=c.test(a,state.p,state.engine);
+    return '<li class="'+(ok?"ok":"")+'"><span class="box">✓</span>'+c.label+'</li>';
+  }).join("");
+  var done=stepDone();
+  var isLastStep=state.step===lesson.steps.length-1;
+  var isLastLesson=state.lesson===LESSONS.length-1;
+  var nextLabel=done ? (isLastStep ? (isLastLesson?"Закончить курс":"Следующий урок") : "Дальше") : "Сначала выполни задание";
+  var wrongEngine=state.engine.id!=="b58";
+  $("lessonBody").innerHTML=
+    '<div class="stepmeta">'+lesson.title+' · шаг '+(state.step+1)+' из '+lesson.steps.length+'</div>'+
+    '<h3>'+st.title+'</h3>'+
+    '<div class="learn-body">'+st.body+'</div>'+
+    (wrongEngine?'<div class="hintbox">Сейчас выбран мотор <b>'+state.engine.brand+" "+state.engine.name+'</b>, а урок рассчитан на BMW B58. Задание может не засчитаться. <button class="modebtn" id="backToB58" style="margin-left:6px">Вернуть B58 и сток</button></div>':"")+
+    '<div class="taskbox"><div class="tlab">Твоё задание</div><div class="task">'+st.task+'</div>'+
+    '<ul class="checks">'+checksHtml+'</ul></div>'+
+    (state.hintShown?'<div class="hintbox"><b>Подсказка:</b> '+st.hint+'</div>':"")+
+    '<div class="learn-actions">'+
+      (st.read?'<button id="readBtn">Понятно</button>':"")+
+      (st.action?'<button id="actionBtn">'+st.action.label+'</button>':"")+
+      '<button id="hintBtn">'+(state.hintShown?"Скрыть подсказку":"Подсказка")+'</button>'+
+      '<button id="resetBtn">Начать шаг заново</button>'+
+      ((state.lesson>0||state.step>0)?'<button id="backBtn">Назад</button>':"")+
+      '<button class="primary" id="nextBtn"'+(done?"":" disabled")+'>'+nextLabel+'</button>'+
+      '<span class="learn-status'+(done?" good":"")+'">'+(done?"Готово, можно дальше.":"Чек-лист обновляется сам, когда крутишь ползунки.")+'</span>'+
+    '</div>';
+  if(wrongEngine) $("backToB58").addEventListener("click",function(){ stockB58(); });
+  if(st.read) $("readBtn").addEventListener("click",function(){ state.lessonRead=true; renderLesson(); });
+  if(st.action) $("actionBtn").addEventListener("click",function(){ lessonAction(st.action.fn); });
+  $("hintBtn").addEventListener("click",function(){ state.hintShown=!state.hintShown; renderLesson(); });
+  $("resetBtn").addEventListener("click",function(){
+    var stp=currentStep();
+    if(stp.setup) stp.setup(); else stockB58();
+    state.lessonRead=false;
+    renderLesson();
+  });
+  var back=$("backBtn");
+  if(back) back.addEventListener("click",function(){
+    if(state.step>0) goStep(state.lesson,state.step-1,false);
+    else goStep(state.lesson-1,LESSONS[state.lesson-1].steps.length-1,false);
+    state.lessonRead=true; renderLesson();
+  });
+  $("nextBtn").addEventListener("click",function(){
+    if(!stepDone()) return;
+    if(state.step<lesson.steps.length-1){ goStep(state.lesson,state.step+1,true); }
+    else{
+      state.doneLessons[state.lesson]=true;
+      if(state.lesson<LESSONS.length-1){ goStep(state.lesson+1,0,true); }
+      else{ state.courseDone=true; renderLesson(); }
+    }
+    scrollToEl("learnPanel");
+  });
+}
+function setLearning(on){
+  state.learning=on;
+  renderLesson();
+  if(on) scrollToEl("learnPanel");
+}
+function initLesson(){
+  $("freeModeBtn").addEventListener("click",function(){ setLearning(false); });
+  $("learnModeBtn").addEventListener("click",function(){ setLearning(true); });
+  state.mapTab="timing";
+  stockB58();
+  goStep(0,0,true);
+}
+
+init();
+</script>
+</body>
+</html>
