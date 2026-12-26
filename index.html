@@ -59,6 +59,10 @@
   .specstrip{ display:flex; flex-wrap:wrap; gap:8px 22px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
   .specstrip div{ font-size:12px; color:var(--muted); }
   .specstrip b{ display:block; font-family:"IBM Plex Mono",monospace; font-size:15px; color:var(--ink); font-weight:600; margin-top:1px; }
+  .engnote{ margin-top:12px; background:var(--panel2); border:1px solid var(--line); border-radius:11px;
+    padding:11px 13px; font-size:13.5px; line-height:1.55; }
+  .engnote b{ color:var(--amber); }
+  .engnote[hidden]{ display:none; }
   /* Layout */
   .layout{ display:grid; grid-template-columns:380px 1fr; grid-template-areas:"controls chart"; gap:14px; margin-top:14px; align-items:start; }
   .controls{ grid-area:controls; } .chartcol{ grid-area:chart; display:grid; gap:14px; }
@@ -258,11 +262,12 @@
     <h2>Мотор</h2>
     <p class="sub">Реальные двигатели со стоковыми характеристиками: объём, степень сжатия, наддув, отсечка, пределы турбины, топливной системы и стоковых внутренностей у каждого свои.</p>
     <div class="picker-tools">
-      <input type="search" id="engSearch" placeholder="Поиск: 2JZ, Supra, BMW, ротор..." aria-label="Поиск мотора">
+      <input type="search" id="engSearch" placeholder="Поиск: 328, 2JZ, Supra, BMW, ротор..." aria-label="Поиск мотора">
     </div>
     <div class="brands" id="brandChips"></div>
     <div class="engines" id="engineGrid"></div>
     <div class="specstrip" id="specStrip"></div>
+    <div class="engnote" id="engineNote" hidden></div>
   </section>
 
   <div class="layout">
@@ -386,6 +391,8 @@ var ENGINES = [
  {id:"ea837",brand:"Audi",name:"EA837 3.0 TFSI Supercharged",car:"S4 B8 / A6 C7",disp:3.0,cyl:6,layout:"V6",asp:"sc",cr:10.3,hp:333,tq:325,hpRpm:5500,tqRpm:2900,redline:7200,boost:11,turboMax:17,spool:1600,flow:44,fuelHp:480,tqLimit:460,ve:0.99,afr:11.9,weight:3924,drive:"AWD",octane:93,knock:1.05,ic:0.72},
  {id:"ea839",brand:"Audi",name:"EA839 3.0 TFSI Turbo",car:"S4 B9 / S5",disp:3.0,cyl:6,layout:"V6",asp:"turbo",cr:11.2,hp:349,tq:369,hpRpm:5400,tqRpm:1370,redline:6500,boost:18,turboMax:26,spool:2100,flow:46,fuelHp:500,tqLimit:500,ve:1.01,afr:12.1,weight:3902,drive:"AWD",octane:93,knock:1.05,ic:0.76},
  {id:"n52",brand:"BMW",name:"N52 3.0",car:"330i E90",disp:3.0,cyl:6,layout:"I6",asp:"na",cr:10.7,hp:255,tq:220,hpRpm:6600,tqRpm:2750,redline:7000,boost:0,turboMax:0,spool:0,flow:30,fuelHp:320,tqLimit:280,ve:1.06,afr:12.8,weight:3417,drive:"RWD",octane:91,knock:0.95,ic:0},
+ {id:"bmw328ix2011",brand:"BMW",name:"328i xDrive 2011 · N52B30 3.0",car:"328i xDrive E90 LCI (2011), сток",disp:3.0,cyl:6,layout:"I6",asp:"na",cr:10.7,hp:230,tq:200,hpRpm:6500,tqRpm:2750,redline:7000,boost:0,turboMax:0,spool:0,flow:27,fuelHp:295,tqLimit:270,ve:1.02,afr:12.8,weight:3593,drive:"AWD",driveLabel:"xDrive (AWD)",loss:0.20,octane:91,knock:0.95,ic:0,
+  note:"<b>Сток честно:</b> N52B30 3.0 атмосферный, без турбины. 230 hp при 6500 об/мин, 200 lb-ft (271 Нм) при 2750, степень сжатия 10.7:1, отсечка около 7000. На колёсах через xDrive останется примерно 184 whp: потери полного привода здесь около 20% против примерно 15% у заднеприводной 328i - раздатка, передний дифференциал и лишние валы своё забирают, это не слабость мотора. <b>Что даёт прошивка на атмосфернике:</b> честно немного, примерно +8-15 hp на хорошем бензине - чуть раньше зажигание, смесь ближе к оптимуму, фазы. Главный ощутимый эффект - отклик дросселя и Valvetronic: машина живее отзывается на педаль, но в пиковые hp это почти не превращается. Отсечку можно поднять до 7200, польза только если мощность наверху ещё не падает. +50 hp, как на турбомоторе, одной прошивкой тут не будет: воздуху взяться неоткуда. Заметный шаг даёт уже железо - трёхступенчатый впускной коллектор от 330i плюс прошивка под него, это путь к цифрам 330i (255 hp)."},
  {id:"n55",brand:"BMW",name:"N55 3.0 Turbo",car:"335i F30",disp:3.0,cyl:6,layout:"I6",asp:"turbo",cr:10.2,hp:300,tq:300,hpRpm:5800,tqRpm:1200,redline:7000,boost:9,turboMax:18,spool:2000,flow:40,fuelHp:460,tqLimit:480,ve:1.0,afr:12.1,weight:3594,drive:"RWD",octane:93,knock:1.0,ic:0.74},
  {id:"vw25",brand:"Volkswagen",name:"07K 2.5 I5",car:"Jetta / Golf Mk6",disp:2.5,cyl:5,layout:"I5",asp:"na",cr:9.5,hp:170,tq:177,hpRpm:5700,tqRpm:4250,redline:6300,boost:0,turboMax:0,spool:0,flow:21,fuelHp:230,tqLimit:230,ve:0.98,afr:12.8,weight:3230,drive:"FWD",octane:87,knock:0.9,ic:0}
 ];
@@ -617,7 +624,8 @@ function analyze(e,p){
     if(pt.boost>4||!isForced(e)) max.afrLean=Math.max(max.afrLean,pt.afr);
   });
   var lim=limits(e,p);
-  var loss = e.drive==="AWD"?0.18 : e.drive==="FWD"?0.12 : 0.15;
+  var loss = (typeof e.loss==="number") ? e.loss :
+             e.drive==="AWD"?0.18 : e.drive==="FWD"?0.12 : 0.15;
   /* Риск: детонация, EGT, бедная смесь, форсунки, момент сверх лимита, перекрут, турбина */
   var risk=4;
   risk += clamp(max.retard*7,0,42) + max.knockExcess*9;
@@ -712,7 +720,7 @@ function renderEngines(){
   var list=ENGINES.filter(function(e){
     if(state.brand!=="Все" && e.brand!==state.brand) return false;
     if(!q) return true;
-    return (e.brand+" "+e.name+" "+e.car+" "+aspLabel(e)).toLowerCase().indexOf(q)>=0;
+    return (e.brand+" "+e.name+" "+e.car+" "+(e.driveLabel||e.drive)+" "+aspLabel(e)).toLowerCase().indexOf(q)>=0;
   });
   $("engineGrid").innerHTML = list.length? list.map(function(e){
     return '<button class="eng" data-id="'+e.id+'" aria-pressed="'+(state.engine.id===e.id)+'">'+
@@ -735,14 +743,19 @@ function renderSpec(){
     ["Объём / схема", e.disp.toFixed(1)+" л · "+e.layout],
     ["Наддув", aspLabel(e)+(isForced(e)?" · сток "+boostFmt(e.boost)+" "+boostUnit():"")],
     ["Степень сжатия", e.cr.toFixed(1)+":1"],
-    ["Сток", e.hp+" hp @ "+e.hpRpm+" · "+e.tq+" lb-ft @ "+e.tqRpm],
+    ["Сток", e.hp+" hp @ "+e.hpRpm+" · "+e.tq+" lb-ft ("+Math.round(e.tq*1.3558)+" Нм) @ "+e.tqRpm],
     ["Отсечка", e.redline+" об/мин"],
-    ["Привод / вес", e.drive+" · "+Math.round(e.weight*0.4536)+" кг"],
+    ["Привод / вес", (e.driveLabel||e.drive)+" · "+Math.round(e.weight*0.4536)+" кг"],
     ["Бензин по заводу", e.octane+" (US AKI)"]
   ];
+  if(typeof e.loss==="number")
+    items.push(["Потери трансмиссии", "~"+Math.round(e.loss*100)+"% на колёсах"]);
   $("specStrip").innerHTML=items.map(function(it){
     return "<div>"+it[0]+"<b>"+it[1]+"</b></div>";
   }).join("");
+  var note=$("engineNote");
+  if(e.note){ note.innerHTML=e.note; note.hidden=false; }
+  else { note.innerHTML=""; note.hidden=true; }
 }
 /* Слайдеры */
 var SLIDERS=[
@@ -877,7 +890,7 @@ function renderPeaks(a){
       '<div class="at">@ '+a.pk.tq.rpm+' об/мин</div>'+gainHtml(tqD,tqUnit())+'</div>'+
     '<div class="peak"><div class="lab">На колёсах (dyno)</div>'+
       '<div class="num">'+fmt(powerVal(a.whp))+' <small>whp</small></div>'+
-      '<div class="at">потери '+e.drive+' '+Math.round(a.loss*100)+'%</div>'+
+      '<div class="at">потери '+(e.driveLabel||e.drive)+' '+Math.round(a.loss*100)+'%</div>'+
       '<div class="gain zero">сток '+fmt(powerVal(a.spk.hp.hp*(1-a.loss)))+' whp</div></div>'+
     '<div class="peak"><div class="lab">Разгон, оценка</div>'+
       '<div class="num">'+fmt(a.zero60,1)+' <small>с 0-60 mph</small></div>'+
