@@ -76,6 +76,9 @@
     padding:7px 12px; font:600 13px "Golos Text",sans-serif; cursor:pointer; }
   .presets button:hover{ border-color:var(--amber); }
   .presets button.danger{ color:var(--red); border-color:color-mix(in srgb, var(--red) 45%, var(--line)); }
+  .presets button[hidden]{ display:none; }
+  .presets button.sc-preset{ border-color:color-mix(in srgb, var(--green) 60%, var(--line)); font-weight:700; }
+  .mods button[data-mod="supercharger"]{ grid-column:1/-1; border-color:color-mix(in srgb, var(--amber) 55%, var(--line)); }
   .slider{ padding:9px 0 3px; border-bottom:1px dashed var(--line); }
   .slider:last-of-type{ border-bottom:0; }
   .slider .row{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
@@ -250,6 +253,7 @@
         <div><dt>IAT</dt><dd>Температура воздуха на впуске. Горячий воздух менее плотный и ближе к детонации.</dd></div>
         <div><dt>Лог</dt><dd>Запись всех датчиков во время заезда. По логу видно, что мотор реально делал, а не что мы хотели.</dd></div>
         <div><dt>Stage 1</dt><dd>Прошивка на полностью стоковом железе, без замены деталей. Обычно +15-25% на турбомоторе.</dd></div>
+        <div><dt>Supercharger</dt><dd>Компрессор, который крутит ремень от коленвала, а не выхлопные газы. Турбо-ямы нет, но часть мощности уходит на его привод. У центробежного, как кит на 328i, буст растёт с оборотами.</dd></div>
       </dl>
     </details>
   </section>
@@ -279,6 +283,7 @@
         <button data-preset="stage1">Stage 1</button>
         <button data-preset="stage2">Stage 2</button>
         <button data-preset="e85">Stage 3 / E85</button>
+        <button data-preset="supercharger" id="scPresetBtn" class="sc-preset" hidden>Supercharger Stage 1</button>
         <button data-preset="sendit" class="danger">На все деньги</button>
       </div>
 
@@ -348,7 +353,7 @@
         <h2>Сток против тюнинга</h2>
         <p class="sub">Пиковые значения за замер под полным газом.</p>
         <div id="cmpTable"></div>
-        <p class="foot">Модель считает наполнение цилиндров (VE), плотность воздуха по давлению и температуре впуска, эффективность смеси и угла зажигания, порог детонации по октану, степени сжатия и температуре, EGT, загрузку форсунок и пределы турбины. Стоковая кривая откалибрована под заводскую мощность мотора. Это симулятор для понимания физики, а не готовая прошивка для реальной машины.</p>
+        <p class="foot">Модель считает наполнение цилиндров (VE), плотность воздуха по давлению и температуре впуска, эффективность смеси и угла зажигания, порог детонации по октану, степени сжатия и температуре, EGT, загрузку форсунок, пределы турбины и компрессора и паразитные потери привода supercharger. Стоковая кривая откалибрована под заводскую мощность мотора. Это симулятор для понимания физики, а не готовая прошивка для реальной машины.</p>
       </section>
     </div>
   </div>
@@ -391,12 +396,15 @@ var ENGINES = [
  {id:"ea837",brand:"Audi",name:"EA837 3.0 TFSI Supercharged",car:"S4 B8 / A6 C7",disp:3.0,cyl:6,layout:"V6",asp:"sc",cr:10.3,hp:333,tq:325,hpRpm:5500,tqRpm:2900,redline:7200,boost:11,turboMax:17,spool:1600,flow:44,fuelHp:480,tqLimit:460,ve:0.99,afr:11.9,weight:3924,drive:"AWD",octane:93,knock:1.05,ic:0.72},
  {id:"ea839",brand:"Audi",name:"EA839 3.0 TFSI Turbo",car:"S4 B9 / S5",disp:3.0,cyl:6,layout:"V6",asp:"turbo",cr:11.2,hp:349,tq:369,hpRpm:5400,tqRpm:1370,redline:6500,boost:18,turboMax:26,spool:2100,flow:46,fuelHp:500,tqLimit:500,ve:1.01,afr:12.1,weight:3902,drive:"AWD",octane:93,knock:1.05,ic:0.76},
  {id:"n52",brand:"BMW",name:"N52 3.0",car:"330i E90",disp:3.0,cyl:6,layout:"I6",asp:"na",cr:10.7,hp:255,tq:220,hpRpm:6600,tqRpm:2750,redline:7000,boost:0,turboMax:0,spool:0,flow:30,fuelHp:320,tqLimit:280,ve:1.06,afr:12.8,weight:3417,drive:"RWD",octane:91,knock:0.95,ic:0},
- {id:"bmw328ix2011",brand:"BMW",name:"328i xDrive 2011 · N52B30 3.0",car:"328i xDrive E90 LCI (2011), сток",disp:3.0,cyl:6,layout:"I6",asp:"na",cr:10.7,hp:230,tq:200,hpRpm:6500,tqRpm:2750,redline:7000,boost:0,turboMax:0,spool:0,flow:27,fuelHp:295,tqLimit:270,ve:1.02,afr:12.8,weight:3593,drive:"AWD",driveLabel:"xDrive (AWD)",loss:0.20,octane:91,knock:0.95,ic:0,
-  note:"<b>Сток честно:</b> N52B30 3.0 атмосферный, без турбины. 230 hp при 6500 об/мин, 200 lb-ft (271 Нм) при 2750, степень сжатия 10.7:1, отсечка около 7000. На колёсах через xDrive останется примерно 184 whp: потери полного привода здесь около 20% против примерно 15% у заднеприводной 328i - раздатка, передний дифференциал и лишние валы своё забирают, это не слабость мотора. <b>Что даёт прошивка на атмосфернике:</b> честно немного, примерно +8-15 hp на хорошем бензине - чуть раньше зажигание, смесь ближе к оптимуму, фазы. Главный ощутимый эффект - отклик дросселя и Valvetronic: машина живее отзывается на педаль, но в пиковые hp это почти не превращается. Отсечку можно поднять до 7200, польза только если мощность наверху ещё не падает. +50 hp, как на турбомоторе, одной прошивкой тут не будет: воздуху взяться неоткуда. Заметный шаг даёт уже железо - трёхступенчатый впускной коллектор от 330i плюс прошивка под него, это путь к цифрам 330i (255 hp)."},
+ {id:"bmw328ix2011",brand:"BMW",name:"328i xDrive 2011 · N52B30 3.0",car:"328i xDrive E90 LCI (2011), сток",disp:3.0,cyl:6,layout:"I6",asp:"na",cr:10.7,hp:230,tq:200,hpRpm:6500,tqRpm:2750,redline:7000,boost:0,turboMax:0,spool:0,flow:27,fuelHp:295,tqLimit:285,ve:1.02,afr:12.8,weight:3593,drive:"AWD",driveLabel:"xDrive (AWD)",loss:0.20,octane:91,knock:0.95,ic:0,
+  scKit:{maxBoost:10,safeBoost:6,flow:44,fuelFactor:1.38,ic:0.38},
+  keywords:"supercharger компрессор ESS нагнетатель",
+  note:"<b>Сток честно:</b> N52B30 3.0 атмосферный, без турбины. 230 hp при 6500 об/мин, 200 lb-ft (271 Нм) при 2750, степень сжатия 10.7:1, отсечка около 7000. На колёсах через xDrive останется примерно 184 whp: потери полного привода здесь около 20% против примерно 15% у заднеприводной 328i - раздатка, передний дифференциал и лишние валы своё забирают, это не слабость мотора. <b>Что даёт прошивка на атмосфернике:</b> честно немного, примерно +8-15 hp на хорошем бензине - чуть раньше зажигание, смесь ближе к оптимуму, фазы. Главный ощутимый эффект - отклик дросселя и Valvetronic: машина живее отзывается на педаль, но в пиковые hp это почти не превращается. Отсечку можно поднять до 7200, польза только если мощность наверху ещё не падает. +50 hp, как на турбомоторе, одной прошивкой тут не будет: воздуху взяться неоткуда. Заметный шаг даёт уже железо - трёхступенчатый впускной коллектор от 330i плюс прошивка под него, это путь к цифрам 330i (255 hp). <b>Supercharger:</b> в блоке «Железо» есть центробежный кит в стиле ESS, а рядом с пресетами - готовый «Supercharger Stage 1»: около 6 psi на отсечке, бензин 93, AFR около 12.0, угол убран назад, интеркулер включён. Турбо-ямы нет, отклик мгновенный, но у центробежного компрессора буст растёт с оборотами, поэтому момент прибавляется плавно и сильнее всего наверху. Часть мощности съедает привод компрессора от ремня - это видно в датчиках и таблице. Выше 7-8 psi на стоковых внутренностях N52 риск растёт резко."},
  {id:"n55",brand:"BMW",name:"N55 3.0 Turbo",car:"335i F30",disp:3.0,cyl:6,layout:"I6",asp:"turbo",cr:10.2,hp:300,tq:300,hpRpm:5800,tqRpm:1200,redline:7000,boost:9,turboMax:18,spool:2000,flow:40,fuelHp:460,tqLimit:480,ve:1.0,afr:12.1,weight:3594,drive:"RWD",octane:93,knock:1.0,ic:0.74},
  {id:"vw25",brand:"Volkswagen",name:"07K 2.5 I5",car:"Jetta / Golf Mk6",disp:2.5,cyl:5,layout:"I5",asp:"na",cr:9.5,hp:170,tq:177,hpRpm:5700,tqRpm:4250,redline:6300,boost:0,turboMax:0,spool:0,flow:21,fuelHp:230,tqLimit:230,ve:0.98,afr:12.8,weight:3230,drive:"FWD",octane:87,knock:0.9,ic:0}
 ];
 var MODS = [
+ {id:"supercharger", name:"Supercharger, центробежный кит (ESS-style)", desc:"только 328i N52 · буст 0-10 psi на отсечке · форсунки кита в комплекте"},
  {id:"intake", name:"Впуск (intake)", desc:"VE +2%"},
  {id:"downpipe", name:"Даунпайп / выхлоп", desc:"спул раньше, VE сверху"},
  {id:"intercooler", name:"Интеркулер", desc:"IAT ниже"},
@@ -416,8 +424,13 @@ var OCTANES = [
 "use strict";
 /* ============ ФИЗИКА ============ */
 function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
-function isForced(e){ return e.asp!=="na"; }
-function aspLabel(e){
+/* Supercharger-кит есть только у 328i N52: мотор в стоке атмосферный,
+   но с установленным китом модель считает его наддувным. */
+function hasSupercharger(e,p){ return !!(e.scKit && p && p.mods && p.mods.supercharger); }
+function effAsp(e,p){ return hasSupercharger(e,p) ? "sc" : e.asp; }
+function isForced(e,p){ return effAsp(e,p)!=="na"; }
+function aspLabel(e,p){
+  if(hasSupercharger(e,p)) return "центробежный supercharger";
   return {na:"атмосферный", turbo:"турбо", twin:"битурбо", sc:"компрессор", rotary:"ротор, секвентальный битурбо"}[e.asp];
 }
 function stockParams(e){
@@ -430,33 +443,57 @@ function octaneInfo(p){
 }
 function limits(e,p){
   var m=p.mods||{};
+  var sc=hasSupercharger(e,p);
+  if(sc){
+    /* Кит: компрессор до 10 psi, форсунки кита больше стоковых,
+       без интеркулера охлаждение слабое, с ним IAT заметно ниже. */
+    return {
+      turboMax: e.scKit.maxBoost,
+      flow: e.scKit.flow * (m.downpipe?1.03:1),
+      fuelHp: e.fuelHp * e.scKit.fuelFactor * (m.fuel?1.65:1),
+      tqLimit: e.tqLimit * (m.forged?1.55:1),
+      ic: Math.min(0.88, e.scKit.ic + (m.intercooler?0.34:0)),
+      spool: 0,
+      sc: true
+    };
+  }
   return {
     turboMax: e.turboMax + (m.bigturbo?13:0),
     flow: e.flow * (m.bigturbo?1.75:1) * (m.downpipe?1.06:1),
     fuelHp: e.fuelHp * (m.fuel?1.65:1),
     tqLimit: e.tqLimit * (m.forged?1.55:1),
     ic: e.ic ? Math.min(0.92, e.ic + (m.intercooler?0.13:0)) : 0,
-    spool: e.spool + (m.bigturbo?750:0) - (m.downpipe?250:0)
+    spool: e.spool + (m.bigturbo?750:0) - (m.downpipe?250:0),
+    sc: false
   };
 }
 function veAt(e,rpm,p){
   var m=p.mods||{};
-  var peakRpm = (e.asp==="na" ? (e.tqRpm+e.hpRpm)/2 : e.tqRpm) - p.vvt*35;
-  var width = e.redline*(e.asp==="na"?0.55:0.44);
+  /* Форма VE - свойство самого мотора: компрессор на N52 не меняет
+     характер наполнения, он только поднимает плотность воздуха. */
+  var asp=e.asp;
+  var peakRpm = (asp==="na" ? (e.tqRpm+e.hpRpm)/2 : e.tqRpm) - p.vvt*35;
+  var width = e.redline*(asp==="na"?0.55:0.44);
   var d = (rpm-peakRpm)/width;
   var ve = e.ve*(0.70+0.30*Math.exp(-d*d));
   ve *= 1 + 0.004*p.vvt - 0.0006*p.vvt*p.vvt;
   if (rpm<2600) ve *= 0.90+0.10*(rpm-1500)/1100;
   if (rpm>e.hpRpm) ve *= Math.exp(-(rpm-e.hpRpm)/(e.redline*1.25));
   if (rpm>e.redline) ve *= Math.exp(-(rpm-e.redline)/900);
+  if (hasSupercharger(e,p)) ve*=1+0.03*clamp(p.boost/6,0,1); /* впускной тракт кита свободнее стокового */
   if (m.intake) ve*=1.02;
   if (m.downpipe && rpm>e.tqRpm) ve*=1.03;
   return Math.max(0.45, ve);
 }
 function boostCurveAt(e,rpm,p,lim){
-  if (!isForced(e)) return 0;
+  if (!isForced(e,p)) return 0;
   var target=p.boost, f;
-  if (e.asp==="sc"){
+  if (hasSupercharger(e,p)){
+    /* Центробежный компрессор крутится от коленвала: турбо-ямы нет,
+       отклик мгновенный, но давление растёт с оборотами. Цель ползунка -
+       буст на заводской отсечке; выше отсечки буст продолжит расти. */
+    f = Math.pow(clamp(rpm/e.redline,0,1.25), 1.45);
+  } else if (e.asp==="sc"){
     f = 0.58+0.42*clamp(rpm/e.redline,0,1.08);
   } else {
     var spoolEff = lim.spool - (p.wgdc-85)*8;
@@ -467,8 +504,9 @@ function boostCurveAt(e,rpm,p,lim){
   }
   return target*f;
 }
-function mbtTiming(e,rpm,boostPsi,eth){
-  var base = e.asp==="na"?32 : e.asp==="sc"?22 : e.asp==="rotary"?25 : 24;
+function mbtTiming(e,rpm,boostPsi,eth,p){
+  var asp=effAsp(e,p);
+  var base = asp==="na"?32 : hasSupercharger(e,p)?24 : asp==="sc"?22 : asp==="rotary"?25 : 24;
   var t = base - boostPsi*0.42 - (e.cr-9)*1.1 + (rpm-4000)/1000*1.6;
   if (rpm>e.hpRpm) t -= (rpm-e.hpRpm)/1000*0.5;
   if (eth) t+=2;
@@ -476,17 +514,22 @@ function mbtTiming(e,rpm,boostPsi,eth){
 }
 function knockLimit(e,rpm,boostPsi,iat,p,mbt){
   var oct=octaneInfo(p);
-  var octBonus = oct.eth ? 11 : (oct.oct-e.octane)*0.9;
-  var enrich = clamp((12.4-p.afr)*1.5,-3.2,3.2);
+  var sc=hasSupercharger(e,p);
+  /* N52 под компрессором чувствительнее заводских турбомоторов:
+     степень сжатия 10.7, впрыск во впускной коллектор, литые поршни.
+     Поэтому каждый psi и каждый градус IAT бьют по порогу сильнее. */
+  var octBonus = oct.eth ? 11 : (oct.oct-e.octane)*(sc?1.05:0.9);
+  var enrich = clamp((12.4-p.afr)*(sc?1.8:1.5),-3.6,3.2);
   var lim = mbt - 0.2 + octBonus
-    - Math.max(0,boostPsi-e.boost)*0.30*e.knock
-    - Math.max(0,iat-38)*0.07
+    - Math.max(0,boostPsi-e.boost)*(sc?1.02:0.30)*e.knock
+    - Math.max(0,iat-38)*(sc?0.09:0.07)
     - Math.max(0,e.cr-9.5)*0.4*e.knock
     + enrich;
   return lim;
 }
 function simulate(e,p,scale){
   var lim=limits(e,p), oct=octaneInfo(p);
+  var asp=effAsp(e,p), sc=hasSupercharger(e,p);
   var dispEff=e.dispEff||e.disp;
   var points=[];
   for (var rpm=1500; rpm<=p.limiter; rpm+=100){
@@ -496,17 +539,17 @@ function simulate(e,p,scale){
     for (var iter=0; iter<3; iter++){
       mapKpa = 101.3 + boostPsi*6.895;
       var pr = mapKpa/101.3;
-      if (isForced(e)){
+      if (isForced(e,p)){
         var tAmbK=p.ambient+273.15;
         var tCompK=tAmbK*(1+(Math.pow(pr,0.286)-1)/Math.max(compEff,0.35));
-        iat = p.ambient + (tCompK-tAmbK)*(1-lim.ic);
+        iat = p.ambient + (sc?4:0) + (tCompK-tAmbK)*(1-lim.ic);
       } else { iat=p.ambient+8; }
       var density = mapKpa*1000/(287*(iat+273.15));
       var volFlow = dispEff/1000*(rpm/120)*ve;
       flowLb = volFlow*density*132.277;
       flowRatio = lim.flow? flowLb/lim.flow : 0;
       compEff = 0.72 - Math.max(0,flowRatio-0.85)*0.55 - Math.max(0,pr-2.6)*0.05;
-      if (flowRatio>1 && isForced(e) && iter<2){
+      if (flowRatio>1 && isForced(e,p) && iter<2){
         boostPsi *= Math.max(0.55, 1/flowRatio);
       }
     }
@@ -517,7 +560,7 @@ function simulate(e,p,scale){
     var afrActual=p.afr;
     if (idc>100) afrActual=p.afr*idc/100;
     /* Зажигание: запрос карты, порог детонации, откат ECU */
-    var mbt=mbtTiming(e,rpm,boostPsi,oct.eth);
+    var mbt=mbtTiming(e,rpm,boostPsi,oct.eth,p);
     var requested=mbt-3.5+p.timing;
     var kLim=knockLimit(e,rpm,boostPsi,iat,p,mbt);
     var retard=clamp(requested-kLim,0,12);
@@ -527,19 +570,29 @@ function simulate(e,p,scale){
     var timingEff = dT>0 ? 1-0.011*Math.pow(dT,1.3) : 1-0.004*Math.abs(dT);
     /* Смесь: оптимум по лямбде */
     var lambda=afrActual/14.7;
-    var optLambda = oct.eth?0.82 : e.asp==="na"?0.88 : e.asp==="rotary"?0.80 : 0.83;
+    var optLambda = oct.eth?0.82 : asp==="na"?0.88 : asp==="rotary"?0.80 : 0.83;
     var afrEff = 1-2.4*Math.pow(lambda-optLambda,2);
     if (afrActual<10.2) afrEff -= (10.2-afrActual)*0.03;
     if (idc>100) afrEff *= Math.pow(100/idc,0.7);
     var thermalEff = 0.92+(e.cr-8)*0.012;
     var friction = (6 + rpm/1000*1.6 + Math.pow(rpm/1000,2)*0.35)*(0.7+dispEff/8);
     if (e.asp==="rotary") friction*=0.75;
-    var tqRaw = (flowLb*5252/rpm)*9.5*timingEff*Math.max(afrEff,0.55)*thermalEff - friction;
+    /* Паразитные потери: компрессор крутит ремень от коленвала.
+       Мощность привода считается по расходу воздуха и степени повышения
+       давления, плюс потери ремня. Турбина такой цены не берёт. */
+    var driveHp=0;
+    if (sc && boostPsi>0.05){
+      var prDrive=(101.3+boostPsi*6.895)/101.3;
+      driveHp = (flowLb*0.00756)*1.005*(p.ambient+273.15)*
+        ((Math.pow(prDrive,0.286)-1)/0.70)/0.7457*1.08;
+    }
+    var tqRaw = (flowLb*5252/rpm)*9.5*timingEff*Math.max(afrEff,0.55)*thermalEff
+      - friction - driveHp*5252/rpm;
     var tq = Math.max(0,tqRaw)*(typeof scale==="function"?scale(rpm):scale);
     var hp = tq*rpm/5252;
     /* EGT */
-    var egtBase = e.asp==="rotary"?905 : e.asp==="na"?735 : e.asp==="sc"?745 : 762;
-    var leanRef = e.asp==="na"?12.6 : e.asp==="rotary"?11.2 : 11.8;
+    var egtBase = e.asp==="rotary"?905 : asp==="na"?735 : sc?760 : asp==="sc"?745 : 762;
+    var leanRef = asp==="na"?12.6 : asp==="rotary"?11.2 : 11.8;
     var egt = egtBase + boostPsi*3.6
       + Math.max(0,afrActual-leanRef)*62 - Math.max(0,leanRef-afrActual)*18
       + retard*11 + Math.max(0,rpm-e.hpRpm)/1000*18
@@ -548,7 +601,7 @@ function simulate(e,p,scale){
     points.push({rpm:rpm,hp:hp,tq:tq,boost:boostPsi,map:mapKpa,iat:iat,egt:egt,
       afr:afrActual,lambda:lambda,timing:timing,requested:requested,retard:retard,
       knockExcess:knockExcess,idc:idc,maf:mafGs,flow:flowLb,flowRatio:flowRatio,
-      ve:ve,bmep:bmep,mbt:mbt});
+      ve:ve,bmep:bmep,mbt:mbt,driveHp:driveHp,grossHp:hp+driveHp});
   }
   return points;
 }
@@ -610,7 +663,7 @@ function analyze(e,p){
     return {hp:hp,tq:tq};
   }
   var pk=peaks(pts), spk=peaks(stockPts);
-  var max={retard:0,egt:0,idc:0,iat:-99,flowRatio:0,bmep:0,afrLean:0,boost:0,knockExcess:0};
+  var max={retard:0,egt:0,idc:0,iat:-99,flowRatio:0,bmep:0,afrLean:0,boost:0,knockExcess:0,driveHp:0,driveRpm:0};
   pts.forEach(function(pt){
     if(pt.rpm<2800)return;
     max.retard=Math.max(max.retard,pt.retard);
@@ -621,7 +674,8 @@ function analyze(e,p){
     max.bmep=Math.max(max.bmep,pt.bmep);
     max.boost=Math.max(max.boost,pt.boost);
     max.knockExcess=Math.max(max.knockExcess,pt.knockExcess);
-    if(pt.boost>4||!isForced(e)) max.afrLean=Math.max(max.afrLean,pt.afr);
+    if(pt.driveHp>max.driveHp){ max.driveHp=pt.driveHp; max.driveRpm=pt.rpm; }
+    if(pt.boost>4||!isForced(e,p)) max.afrLean=Math.max(max.afrLean,pt.afr);
   });
   var lim=limits(e,p);
   var loss = (typeof e.loss==="number") ? e.loss :
@@ -631,13 +685,24 @@ function analyze(e,p){
   risk += clamp(max.retard*7,0,42) + max.knockExcess*9;
   var egtLim = e.asp==="rotary"?1040:960;
   risk += clamp((max.egt-(egtLim-90))*0.28,0,30);
-  var leanLim = isForced(e)?12.9:13.6;
+  var sc=hasSupercharger(e,p);
+  var leanLim = sc?12.6 : isForced(e,p)?12.9:13.6;
   risk += clamp((max.afrLean-leanLim)*22,0,26);
   risk += clamp((max.idc-92)*1.1,0,24);
   risk += clamp((pk.tq.tq/lim.tqLimit-0.92)*90,0,34);
   risk += clamp((p.limiter-(e.redline+400))/28,0,22);
   risk += clamp((max.flowRatio-0.98)*55,0,20);
   risk += clamp((max.iat-58)*0.5,0,12);
+  if(sc){
+    /* Безопасная зона кита около 6 psi. Выше 7-8 psi на стоковых
+       внутренностях N52 нагрузка и детонация растут резко, кованина
+       сдвигает границу, но не отменяет её. */
+    risk += (p.mods&&p.mods.forged)
+      ? clamp((max.boost-8.5)*7,0,20)
+      : clamp((max.boost-6.2)*14,0,45);
+    if(max.boost>4 && !octaneInfo(p).eth && octaneInfo(p).oct<93) risk+=12;
+    if(max.boost>5 && !(p.mods&&p.mods.intercooler)) risk+=5;
+  }
   risk=clamp(Math.round(risk),0,100);
   /* Оценка динамики по удельной мощности */
   var whp=pk.hp.hp*(1-loss);
@@ -652,6 +717,7 @@ function analyze(e,p){
 }
 function warningsFor(e,p,a){
   var w=[], max=a.max;
+  var sc=hasSupercharger(e,p);
   var egtLim=e.asp==="rotary"?1040:960;
   if (max.knockExcess>0.3 || max.retard>=6)
     w.push({lvl:"crit",tag:"Детонация",text:"ECU откатывает зажигание на "+max.retard.toFixed(1)+" град и этого не хватает. Поршни и кольцевые перемычки под ударом: убери угол, снизь буст или подними октан."});
@@ -659,14 +725,14 @@ function warningsFor(e,p,a){
     w.push({lvl:"warn",tag:"Детонация",text:"Откат зажигания до "+max.retard.toFixed(1)+" град под нагрузкой. Мотор на грани: на жаре или плохом бензине будет хуже."});
   else if (max.retard>=0.7)
     w.push({lvl:"warn",tag:"Knock",text:"Лёгкий откат угла ("+max.retard.toFixed(1)+" град) на пике момента. Запас по детонации почти выбран."});
-  if (isForced(e) && max.afrLean>13.2)
+  if (isForced(e,p) && max.afrLean>13.2)
     w.push({lvl:"crit",tag:"Бедная смесь",text:"AFR "+max.afrLean.toFixed(1)+" под бустом. Это территория прогара поршней: обогати смесь."});
-  else if (isForced(e) && max.afrLean>12.8)
+  else if (isForced(e,p) && max.afrLean>12.8)
     w.push({lvl:"warn",tag:"Смесь",text:"AFR "+max.afrLean.toFixed(1)+" под бустом бедновата для этого мотора, EGT растёт."});
-  if (!isForced(e) && max.afrLean>13.8)
+  if (!isForced(e,p) && max.afrLean>13.8)
     w.push({lvl:"warn",tag:"Смесь",text:"AFR "+max.afrLean.toFixed(1)+" на полном газу: бедно, мощность и ресурс падают."});
   if (max.egt>egtLim)
-    w.push({lvl:"crit",tag:"EGT",text:"Температура выхлопа "+Math.round(max.egt)+" °C. Турбина, клапаны и поршни перегреваются."});
+    w.push({lvl:"crit",tag:"EGT",text:"Температура выхлопа "+Math.round(max.egt)+" °C. Клапаны, поршни и горячая часть перегреваются."});
   else if (max.egt>egtLim-70)
     w.push({lvl:"warn",tag:"EGT",text:"EGT "+Math.round(max.egt)+" °C, близко к пределу. Богаче смесь или раньше зажигание собьют температуру."});
   if (max.idc>100)
@@ -677,14 +743,23 @@ function warningsFor(e,p,a){
     w.push({lvl:"crit",tag:"Внутренности",text:"Момент "+Math.round(a.pk.tq.tq)+" lb-ft выше предела стоковых шатунов и поршней ("+Math.round(a.lim.tqLimit)+" lb-ft). Один удачный pull - и шатун выйдет погулять."});
   else if (a.pk.tq.tq>a.lim.tqLimit*0.92)
     w.push({lvl:"warn",tag:"Внутренности",text:"Момент вплотную к пределу стоковых внутренностей ("+Math.round(a.lim.tqLimit)+" lb-ft). Дальше только кованина."});
-  if (isForced(e) && max.flowRatio>1.02)
-    w.push({lvl:"warn",tag:"Турбина",text:"Компрессор вне карты: расход "+Math.round(max.flowRatio*100)+"% от предела. Буст сверху проседает, впуск греется, турбина крутится на износ."});
+  if (sc && max.boost>7.5 && !(p.mods&&p.mods.forged))
+    w.push({lvl:max.boost>8.5?"crit":"warn",tag:"Supercharger",text:"Буст "+max.boost.toFixed(1)+" psi на стоковых внутренностях N52. Безопасная зона кита около 6 psi, выше 7-8 psi детонация и нагрузка на поршни и шатуны растут резко. Дальше нужны кованые внутренности, интеркулер и очень аккуратная прошивка."});
+  if (sc && max.boost>4 && !octaneInfo(p).eth && octaneInfo(p).oct<93)
+    w.push({lvl:octaneInfo(p).oct<=87?"crit":"warn",tag:"Бензин",text:"Supercharger на N52 со степенью сжатия 10.7 рассчитан на бензин 93. Сейчас залит "+octaneInfo(p).label+": запас по детонации резко меньше, особенно на бедной смеси."});
+  if (sc && max.boost>=5 && !(p.mods&&p.mods.intercooler))
+    w.push({lvl:"warn",tag:"Интеркулер",text:"Кит без интеркулера: температура впуска до "+Math.round(max.iat)+" °C. Горячий воздух крадёт плотность и приближает детонацию. Интеркулер снижает IAT и риск."});
+  if (isForced(e,p) && max.flowRatio>1.02)
+    w.push(sc
+      ? {lvl:"warn",tag:"Компрессор",text:"Компрессор вне карты: расход "+Math.round(max.flowRatio*100)+"% от предела кита. Дальше буст даёт в основном горячий воздух и лишние потери на привод."}
+      : {lvl:"warn",tag:"Турбина",text:"Компрессор вне карты: расход "+Math.round(max.flowRatio*100)+"% от предела. Буст сверху проседает, впуск греется, турбина крутится на износ."});
   if (max.iat>62)
     w.push({lvl:"warn",tag:"IAT",text:"Температура впуска "+Math.round(max.iat)+" °C. Горячий воздух - меньше плотности и ближе детонация. Поможет интеркулер."});
   if (p.limiter>e.redline+400)
     w.push({lvl:"warn",tag:"Отсечка",text:"Отсечка на "+(p.limiter-e.redline)+" об/мин выше заводской. Клапанные пружины и шатунные болты этого не заказывали."});
   if (!w.length)
-    w.push({lvl:"ok",tag:"Чисто",text:"Детонации нет, смесь и EGT в норме, железо в пределах. Такая прошивка поедет долго."});
+    w.push({lvl:"ok",tag:"Чисто",text:"Детонации нет, смесь и EGT в норме, железо в пределах. Такая прошивка поедет долго."+
+      (sc?" Привод компрессора на пике съедает около "+Math.round(max.driveHp)+" hp - эта цена уже вычтена из результата.":"")});
   return w;
 }
 /* ============ СОСТОЯНИЕ И ИНТЕРФЕЙС ============ */
@@ -720,13 +795,13 @@ function renderEngines(){
   var list=ENGINES.filter(function(e){
     if(state.brand!=="Все" && e.brand!==state.brand) return false;
     if(!q) return true;
-    return (e.brand+" "+e.name+" "+e.car+" "+(e.driveLabel||e.drive)+" "+aspLabel(e)).toLowerCase().indexOf(q)>=0;
+    return (e.brand+" "+e.name+" "+e.car+" "+(e.driveLabel||e.drive)+" "+aspLabel(e)+" "+(e.keywords||"")).toLowerCase().indexOf(q)>=0;
   });
   $("engineGrid").innerHTML = list.length? list.map(function(e){
     return '<button class="eng" data-id="'+e.id+'" aria-pressed="'+(state.engine.id===e.id)+'">'+
       '<div class="nm">'+e.brand+" "+e.name+'</div>'+
       '<div class="car">'+e.car+'</div>'+
-      '<div class="spec"><b>'+e.hp+' hp</b> · '+e.tq+' lb-ft · '+e.disp.toFixed(1)+'L '+aspLabel(e)+'</div></button>';
+      '<div class="spec"><b>'+e.hp+' hp</b> · '+e.tq+' lb-ft · '+e.disp.toFixed(1)+'L '+aspLabel(e)+(e.scKit?' · supercharger опция':'')+'</div></button>';
   }).join("") : '<p class="sub">Ничего не нашлось. Попробуй другой запрос.</p>';
   Array.prototype.forEach.call($("engineGrid").querySelectorAll(".eng"),function(btn){
     btn.addEventListener("click",function(){
@@ -737,11 +812,15 @@ function renderEngines(){
 }
 function renderSpec(){
   var e=state.engine;
+  var scOn=hasSupercharger(e,state.p);
+  var aspText = scOn ? aspLabel(e,state.p)+" · кит установлен"
+    : e.scKit ? "атмосферный · есть supercharger кит"
+    : aspLabel(e)+(isForced(e)?" · сток "+boostFmt(e.boost)+" "+boostUnit():"");
   var items=[
     ["Мотор", e.brand+" "+e.name],
     ["Машина", e.car],
     ["Объём / схема", e.disp.toFixed(1)+" л · "+e.layout],
-    ["Наддув", aspLabel(e)+(isForced(e)?" · сток "+boostFmt(e.boost)+" "+boostUnit():"")],
+    ["Наддув", aspText],
     ["Степень сжатия", e.cr.toFixed(1)+":1"],
     ["Сток", e.hp+" hp @ "+e.hpRpm+" · "+e.tq+" lb-ft ("+Math.round(e.tq*1.3558)+" Нм) @ "+e.tqRpm],
     ["Отсечка", e.redline+" об/мин"],
@@ -759,9 +838,9 @@ function renderSpec(){
 }
 /* Слайдеры */
 var SLIDERS=[
- {key:"boost", box:"slidersA", label:"Целевой буст", hint:"Что это: насколько сильно турбина сжимает воздух. Крутишь вверх - больше воздуха, больше мощность, но мотор горячее и ближе детонация. Вниз - слабее, но безопаснее. На атмосферном моторе буста нет."},
+ {key:"boost", box:"slidersA", label:"Целевой буст", hint:"Что это: насколько сильно турбина или компрессор сжимает воздух. Крутишь вверх - больше воздуха, больше мощность, но мотор горячее и ближе детонация. У supercharger на 328i это буст на заводской отсечке: внизу оборотов давление меньше, турбо-ямы нет. На атмосферном моторе без кита буста нет."},
  {key:"timing", box:"slidersA", min:-8, max:8, step:0.5, label:"Угол зажигания, поправка", hint:"Что это: насколько рано свеча даёт искру. Вверх (раньше) - больше момент, пока не начнётся детонация. Дальше ECU сам откатит угол, и мощность упадёт. Вниз (позже) - безопаснее, но слабее и горячее выхлоп."},
- {key:"wgdc", box:"slidersA", min:60, max:120, step:1, label:"Wastegate duty (WGDC)", hint:"Что это: как жёстко вестгейт закрыт, чтобы турбина дула. Вверх - буст приходит раньше, но за 105% возможен передув, всплеск давления. Для Stage 1 обычно хватает 85-95%."},
+ {key:"wgdc", box:"slidersA", min:60, max:120, step:1, label:"Wastegate duty (WGDC)", hint:"Что это: как жёстко вестгейт закрыт, чтобы турбина дула. Вверх - буст приходит раньше, но за 105% возможен передув, всплеск давления. Для Stage 1 обычно хватает 85-95%. У supercharger вестгейта нет, давление задаётся шкивом и оборотами, поэтому ползунок выключен."},
  {key:"vvt", box:"slidersA", min:-8, max:8, step:1, label:"Фазы распредвалов (VVT)", hint:"Что это: сдвиг фаз распредвалов, мотор лучше дышит на разных оборотах. Небольшой плюс помогает внизу и в середине. Сильный сдвиг в любую сторону мощность отнимает."},
  {key:"limiter", box:"slidersA", label:"Отсечка", hint:"Что это: обороты, где ECU режет топливо и мотор дальше не крутится. Поднимать имеет смысл, только если мощность наверху ещё растёт. Слишком высоко - клапаны и шатуны могут не выдержать."},
  {key:"afr", box:"slidersB", min:10, max:14.7, step:0.1, label:"Целевая смесь AFR (бензин-экв.)", hint:"Что это: сколько топлива на воздух. Число меньше - смеси больше топлива, она богаче, холоднее и безопаснее под бустом. Число больше - беднее: чуть мощнее, но горячо и опасно. Под бустом цель около 12.0."},
@@ -769,9 +848,9 @@ var SLIDERS=[
 ];
 function sliderValueText(key){
   var p=state.p;
-  if(key==="boost") return isForced(state.engine)? boostFmt(p.boost)+" "+boostUnit() : "атмосферный";
+  if(key==="boost") return isForced(state.engine,p)? boostFmt(p.boost)+" "+boostUnit() : "атмосферный";
   if(key==="timing") return (p.timing>0?"+":"")+fmt(p.timing,1)+" град";
-  if(key==="wgdc") return fmt(p.wgdc)+"%";
+  if(key==="wgdc") return hasSupercharger(state.engine,p)? "нет вестгейта" : fmt(p.wgdc)+"%";
   if(key==="vvt") return (p.vvt>0?"+":"")+fmt(p.vvt)+" град";
   if(key==="limiter") return fmt(p.limiter)+" об/мин";
   if(key==="afr") return fmt(p.afr,1)+" · λ "+fmt(p.afr/14.7,2);
@@ -800,12 +879,12 @@ function syncSliders(){
   SLIDERS.forEach(function(s){
     var input=$("in-"+s.key), wrap=$("slider-"+s.key);
     var min=s.min, max=s.max, step=s.step;
-    if(s.key==="boost"){ min=isForced(e)?Math.max(0,e.boost-6):0; max=isForced(e)?lim.turboMax:0; step=0.5; }
+    if(s.key==="boost"){ min=hasSupercharger(e,state.p)?0:isForced(e,state.p)?Math.max(0,e.boost-6):0; max=isForced(e,state.p)?lim.turboMax:0; step=0.5; }
     if(s.key==="limiter"){ min=e.redline-600; max=e.redline+1500; step=100; }
     input.min=min; input.max=max; input.step=step;
     state.p[s.key]=clamp(state.p[s.key],min,max);
     input.value=state.p[s.key];
-    var disabled=(s.key==="boost"||s.key==="wgdc") && !isForced(e);
+    var disabled=(s.key==="boost" && !isForced(e,state.p)) || (s.key==="wgdc" && (!isForced(e,state.p) || hasSupercharger(e,state.p)));
     input.disabled=disabled;
     wrap.classList.toggle("disabled",disabled);
     $("val-"+s.key).textContent=sliderValueText(s.key);
@@ -823,26 +902,56 @@ function renderOctane(){
   });
 }
 function renderMods(){
-  $("modsRow").innerHTML=MODS.map(function(m){
+  var e=state.engine, scOn=hasSupercharger(e,state.p);
+  var list=MODS.filter(function(m){
+    if(m.id==="supercharger") return !!e.scKit;
+    if(m.id==="bigturbo" && e.scKit) return false; /* у 328i вместо турбины - компрессорный кит */
+    return true;
+  });
+  $("modsRow").innerHTML=list.map(function(m){
     var on=!!state.p.mods[m.id];
-    var naNote = (m.id==="bigturbo"||m.id==="intercooler"||m.id==="downpipe") && !isForced(state.engine);
+    var naNote = (m.id==="bigturbo"||m.id==="intercooler"||m.id==="downpipe") && !isForced(e,state.p);
+    var desc=m.desc;
+    if(scOn && m.id==="intercooler") desc="IAT и риск детонации ниже";
+    if(scOn && m.id==="downpipe") desc="выхлоп свободнее, VE сверху";
+    if(scOn && m.id==="fuel") desc="сверх форсунок кита: насос + форсунки";
     return '<button data-mod="'+m.id+'" aria-pressed="'+on+'"'+(naNote?' disabled style="opacity:.4"':'')+'>'+
       '<span class="st">'+(on?"установлено":"сток")+'</span>'+m.name+
-      '<span style="display:block;color:var(--muted);font-weight:500;font-size:11.5px">'+m.desc+'</span></button>';
+      '<span style="display:block;color:var(--muted);font-weight:500;font-size:11.5px">'+desc+'</span></button>';
   }).join("");
   Array.prototype.forEach.call($("modsRow").children,function(btn){
     btn.addEventListener("click",function(){
       var id=btn.getAttribute("data-mod");
-      state.p.mods[id]=!state.p.mods[id];
-      renderMods(); syncSliders(); update();
+      var turningOn=!state.p.mods[id];
+      state.p.mods[id]=turningOn;
+      if(id==="supercharger" && turningOn){
+        /* Базовая прошивка кита, чтобы не стартовать с атмосферных настроек:
+           6 psi, бензин 93, богатая смесь, угол убран назад. Дальше крути сам. */
+        if(state.p.boost<=0) state.p.boost=state.engine.scKit.safeBoost;
+        if(state.p.afr>12.4) state.p.afr=12.0;
+        if(state.p.timing>0) state.p.timing=0;
+        if(state.p.octane==="87"||state.p.octane==="91") state.p.octane="93";
+      }
+      if(id==="supercharger" && !turningOn){
+        state.p.boost=0;
+        state.p.afr=state.engine.afr;
+        state.p.timing=0;
+        state.p.mods.intercooler=false;
+        state.p.mods.downpipe=false;
+      }
+      renderSpec(); renderOctane(); renderMods(); syncSliders(); update();
     });
   });
+}
+function renderPresets(){
+  var btn=$("scPresetBtn");
+  if(btn) btn.hidden=!state.engine.scKit;
 }
 function selectEngine(e){
   state.engine=e;
   state.p=stockParams(e);
   state.cursorRpm=null;
-  renderEngines(); renderSpec(); renderOctane(); renderMods(); syncSliders(); update();
+  renderEngines(); renderSpec(); renderPresets(); renderOctane(); renderMods(); syncSliders(); update();
   $("pullStatus").textContent="Замер на 4-й передаче, полный газ";
   $("pullStatus").classList.remove("bad");
 }
@@ -863,13 +972,21 @@ function applyPreset(name){
     if(forced)p.boost=Math.min(e.boost+10, lim.turboMax);
     p.timing=5; p.afr=12.3; p.vvt=3; p.octane="e85"; p.wgdc=95;
     p.limiter=e.redline+300;
+  } else if(name==="supercharger" && e.scKit){
+    /* Безопасный кит целиком: 6 psi на отсечке, интеркулер, бензин 93,
+       смесь 12.0, угол убран назад относительно атмосферной карты. */
+    p.mods={supercharger:true,intercooler:true};
+    p.boost=e.scKit.safeBoost;
+    p.timing=-1; p.afr=12.0; p.vvt=0; p.octane="93";
+    p.limiter=e.redline;
   } else if(name==="sendit"){
     if(forced)p.boost=e.turboMax;
+    if(e.scKit){ p.mods={supercharger:true}; p.boost=e.scKit.maxBoost; }
     p.timing=8; p.afr=13.4; p.octane="87"; p.wgdc=118; p.vvt=6;
     p.limiter=e.redline+1200;
   }
   state.p=p;
-  renderOctane(); renderMods(); syncSliders(); update();
+  renderSpec(); renderOctane(); renderMods(); syncSliders(); update();
 }
 /* ============ РЕЗУЛЬТАТЫ ============ */
 function gainHtml(diff,unit){
@@ -879,12 +996,13 @@ function gainHtml(diff,unit){
 }
 function renderPeaks(a){
   var e=state.engine;
+  var scOn=hasSupercharger(e,state.p);
   var hpD=powerVal(a.pk.hp.hp)-powerVal(a.spk.hp.hp);
   var tqD=tqVal(a.pk.tq.tq)-tqVal(a.spk.tq.tq);
   $("peaks").innerHTML=
     '<div class="peak"><div class="lab">Мощность (коленвал)</div>'+
       '<div class="num">'+fmt(powerVal(a.pk.hp.hp))+' <small>'+powerUnit()+'</small></div>'+
-      '<div class="at">@ '+a.pk.hp.rpm+' об/мин</div>'+gainHtml(hpD,powerUnit())+'</div>'+
+      '<div class="at">@ '+a.pk.hp.rpm+' об/мин'+(scOn?' · до привода SC '+fmt(powerVal(a.pk.hp.grossHp))+' '+powerUnit():'')+'</div>'+gainHtml(hpD,powerUnit())+'</div>'+
     '<div class="peak"><div class="lab">Момент</div>'+
       '<div class="num">'+fmt(tqVal(a.pk.tq.tq))+' <small>'+tqUnit()+'</small></div>'+
       '<div class="at">@ '+a.pk.tq.rpm+' об/мин</div>'+gainHtml(tqD,tqUnit())+'</div>'+
@@ -910,7 +1028,11 @@ function renderPeaks(a){
     "Внутренности":"Что исправить: снизь буст, особенно внизу, где момент максимальный. Или ставь кованые внутренности.",
     "Турбина":"Что исправить: буст дальше не поможет, турбина закончилась. Нужна турбина больше, но она позже выходит на буст.",
     "IAT":"Что исправить: поставь интеркулер больше или снизь буст. Горячий впуск крадёт мощность и приближает детонацию.",
-    "Отсечка":"Что исправить: верни отсечку ближе к заводской, если мощность наверху уже падает, пользы от перекрута нет."
+    "Отсечка":"Что исправить: верни отсечку ближе к заводской, если мощность наверху уже падает, пользы от перекрута нет.",
+    "Supercharger":"Что исправить: верни буст к примерно 6 psi. Хочешь выше - сначала кованые внутренности и интеркулер, потом аккуратный подъём по 0.5 psi с проверкой лога.",
+    "Бензин":"Что исправить: залей 93. На supercharger октан - это запас по детонации, а не опция.",
+    "Интеркулер":"Что исправить: включи интеркулер в блоке «Железо» или снизь буст. Смотри, как упадёт IAT.",
+    "Компрессор":"Что исправить: буст дальше не поможет, компрессор кита закончился. Остаётся только другой кит или кованина под больший шкив."
   };
   $("warnings").innerHTML=warningsFor(e,state.p,a).map(function(w){
     var fix=FIXES[w.tag] ? '<span class="fix">'+FIXES[w.tag]+'</span>' : "";
@@ -933,6 +1055,11 @@ function renderCmp(a){
     ["BMEP, пик", fmt(a.spk.tq.bmep,1)+" бар", fmt(a.pk.tq.bmep,1)+" бар"],
     ["Предел внутренностей", Math.round(e.tqLimit)+" lb-ft", Math.round(a.lim.tqLimit)+" lb-ft"]
   ];
+  if(hasSupercharger(e,state.p)){
+    rows.splice(3,0,
+      ["Потери привода компрессора, пик", "-", "-"+fmt(powerVal(m.driveHp))+" "+powerUnit()+" @ "+m.driveRpm+" об/мин"],
+      ["Интеркулер", "-", state.p.mods.intercooler?"установлен":"нет, IAT выше"]);
+  }
   $("cmpTable").innerHTML='<table class="cmp"><thead><tr><th>Параметр</th><th>Сток</th><th>Тюнинг</th></tr></thead><tbody>'+
     rows.map(function(r){ return "<tr><td>"+r[0]+"</td><td>"+r[1]+"</td><td>"+r[2]+"</td></tr>"; }).join("")+
     "</tbody></table>";
@@ -954,10 +1081,10 @@ function renderMap(a){
   var head="<tr><th>нагрузка \\ об</th>"+rpms.map(function(r){return "<th>"+r+"</th>";}).join("")+"</tr>";
   var body=loads.map(function(load){
     var cells=rpms.map(function(rpm){
-      var boostPsi=isForced(e)? p.boost*load/100*(e.asp==="sc"?0.85:1/(1+Math.exp(-(rpm-(a.lim.spool-(p.wgdc-85)*8))/430))) : 0;
+      var boostPsi=!isForced(e,p)?0 : hasSupercharger(e,p)? p.boost*load/100*Math.pow(clamp(rpm/e.redline,0,1.25),1.45) : p.boost*load/100*(e.asp==="sc"?0.85:1/(1+Math.exp(-(rpm-(a.lim.spool-(p.wgdc-85)*8))/430)));
       var v, txt;
       if(kind==="timing"){
-        var mbt=mbtTiming(e,rpm,boostPsi,octaneInfo(p).eth);
+        var mbt=mbtTiming(e,rpm,boostPsi,octaneInfo(p).eth,p);
         v=mbt-3.5+p.timing+(100-load)*0.14;
         txt=fmt(v,1);
       } else if(kind==="fuel"){
@@ -982,7 +1109,8 @@ var GAUGES=[
  {id:"egt", label:"EGT", max:function(){return 1100;}, get:function(pt){return pt.egt;}, fmt:function(v){return fmt(v)+" °C";}, hot:function(v){return v>960;}, warm:function(v){return v>890;}},
  {id:"iat", label:"Впуск IAT", max:function(){return 100;}, get:function(pt){return Math.max(pt.iat,0);}, fmt:function(v){return fmt(v)+" °C";}, warm:function(v){return v>55;}},
  {id:"idc", label:"Форсунки IDC", max:function(){return 120;}, get:function(pt){return pt.idc;}, fmt:function(v){return fmt(v)+"%";}, hot:function(v){return v>100;}, warm:function(v){return v>92;}},
- {id:"maf", label:"Расход воздуха", max:function(e){return e.flow*1.9*7.56;}, get:function(pt){return pt.maf;}, fmt:function(v){return fmt(v)+" г/с";}}
+ {id:"maf", label:"Расход воздуха", max:function(e){return e.flow*1.9*7.56;}, get:function(pt){return pt.maf;}, fmt:function(v){return fmt(v)+" г/с";}},
+ {id:"drive", label:"Привод supercharger", max:function(){return 40;}, get:function(pt){return pt.driveHp||0;}, fmt:function(v){return "-"+fmt(powerVal(v))+" "+powerUnit();}}
 ];
 function buildGauges(){
   $("gauges").innerHTML=GAUGES.map(function(g){
@@ -1090,7 +1218,8 @@ function chartHover(ev){
   var pt=pointAtRpm(state.analysis.pts,rpm);
   $("readout").textContent=pt.rpm+" об/мин · "+fmt(powerVal(pt.hp))+" "+powerUnit()+
     " · "+fmt(tqVal(pt.tq))+" "+tqUnit()+
-    (isForced(state.engine)?" · буст "+boostFmt(pt.boost)+" "+boostUnit():"")+
+    (isForced(state.engine,state.p)?" · буст "+boostFmt(pt.boost)+" "+boostUnit():"")+
+    (hasSupercharger(state.engine,state.p)?" · привод SC -"+fmt(powerVal(pt.driveHp))+" "+powerUnit():"")+
     " · AFR "+fmt(pt.afr,1)+" · угол "+fmt(pt.timing,1)+"°"+
     (pt.retard>0.3?" · knock -"+fmt(pt.retard,1)+"°":"");
   setGauges(pt);
@@ -1164,7 +1293,8 @@ function dynoPull(){
     setGauges(pt); soundAtRpm(pt.rpm); drawChart();
     $("readout").textContent=pt.rpm+" об/мин · "+fmt(powerVal(pt.hp))+" "+powerUnit()+
       " · "+fmt(tqVal(pt.tq))+" "+tqUnit()+
-      (isForced(e)?" · буст "+boostFmt(pt.boost)+" "+boostUnit():"")+
+      (isForced(e,state.p)?" · буст "+boostFmt(pt.boost)+" "+boostUnit():"")+
+      (hasSupercharger(e,state.p)?" · привод SC -"+fmt(powerVal(pt.driveHp))+" "+powerUnit():"")+
       " · AFR "+fmt(pt.afr,1)+" · EGT "+fmt(pt.egt)+" °C";
     if(t<1){ requestAnimationFrame(frame); }
     else{
@@ -1180,6 +1310,8 @@ function dynoPull(){
 }
 function update(){
   state.analysis=analyze(state.engine,state.p);
+  var driveGauge=$("gauge-drive");
+  if(driveGauge) driveGauge.style.display=hasSupercharger(state.engine,state.p)?"":"none";
   renderPeaks(state.analysis);
   renderCmp(state.analysis);
   renderMap(state.analysis);
@@ -1191,12 +1323,13 @@ function update(){
 function tuneSummary(){
   var e=state.engine,p=state.p,a=state.analysis;
   return e.brand+" "+e.name+" ("+e.car+")\n"+
-    "Буст: "+(isForced(e)?fmt(p.boost,1)+" psi":"атмосферный")+
+    "Буст: "+(isForced(e,p)?fmt(p.boost,1)+" psi"+(hasSupercharger(e,p)?" (supercharger, на отсечке)":""):"атмосферный")+
     ", зажигание: "+(p.timing>0?"+":"")+p.timing+" град, AFR: "+fmt(p.afr,1)+
     ", топливо: "+octaneInfo(p).label+", отсечка: "+p.limiter+"\n"+
     "Железо: "+(MODS.filter(function(m){return p.mods[m.id];}).map(function(m){return m.name;}).join(", ")||"сток")+"\n"+
     "Результат: "+fmt(a.pk.hp.hp)+" hp @ "+a.pk.hp.rpm+", "+fmt(a.pk.tq.tq)+" lb-ft @ "+a.pk.tq.rpm+
-    " (сток "+e.hp+" hp), риск "+a.risk+"/100";
+    " (сток "+e.hp+" hp), риск "+a.risk+"/100"+
+    (hasSupercharger(e,p)?"\nSupercharger: потери привода до "+fmt(a.max.driveHp)+" hp, форсунки до "+fmt(a.max.idc)+"%, IAT до "+fmt(a.max.iat)+" °C":"");
 }
 function init(){
   buildSliders(); buildGauges(); renderBrands();
@@ -1269,7 +1402,7 @@ function setTune(over){
   state.p=p;
   state.cursorRpm=null;
   state.presetUsed=false;
-  renderEngines(); renderSpec(); renderOctane(); renderMods(); syncSliders(); update();
+  renderEngines(); renderSpec(); renderPresets(); renderOctane(); renderMods(); syncSliders(); update();
 }
 function stockB58(){ setTune(null); }
 var LESSONS=[
